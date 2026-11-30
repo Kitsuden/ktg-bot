@@ -1,0 +1,3960 @@
+[
+ {
+  "do": "reply",
+  "label": "Reply",
+  "category": "Messages",
+  "description": "Answer the interaction (command, button, select, modal)",
+  "example": {
+   "do": "reply",
+   "content": "Hello, {{user.mention}}!",
+   "ephemeral": true
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Answer the interaction (command, button, select, modal)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "content": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "embeds": {
+     "type": "array",
+     "maxItems": 10,
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+       },
+       "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+       },
+       "url": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "color": {
+        "type": "string",
+        "description": "A number, `#rrggbb`, or a template that gives one ({{data.team.color}}) (a number or a {{placeholder}})"
+       },
+       "fields": {
+        "type": "array",
+        "maxItems": 25,
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 256
+          },
+          "value": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 1024
+          },
+          "inline": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "name",
+          "value"
+         ]
+        }
+       },
+       "footer": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       },
+       "thumbnail": {
+        "type": "string",
+        "description": "Image URL (template)",
+        "maxLength": 500
+       },
+       "image": {
+        "type": "string",
+        "description": "Image URL (template), or attachment://card.png for a card step's image",
+        "maxLength": 500
+       }
+      }
+     }
+    },
+    "ephemeral": {
+     "type": "boolean"
+    }
+   }
+  },
+  "jsonFields": [
+   "components"
+  ],
+  "numberFields": []
+ },
+ {
+  "do": "update_message",
+  "label": "Update the message",
+  "category": "Messages",
+  "description": "Replace the message the button or select is on (components and their modals only)",
+  "example": {
+   "do": "update_message",
+   "content": "Updated by {{user.name}}"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Replace the message the button or select is on (components and their modals only)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "content": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "embeds": {
+     "type": "array",
+     "maxItems": 10,
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+       },
+       "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+       },
+       "url": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "color": {
+        "type": "string",
+        "description": "A number, `#rrggbb`, or a template that gives one ({{data.team.color}}) (a number or a {{placeholder}})"
+       },
+       "fields": {
+        "type": "array",
+        "maxItems": 25,
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 256
+          },
+          "value": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 1024
+          },
+          "inline": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "name",
+          "value"
+         ]
+        }
+       },
+       "footer": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       },
+       "thumbnail": {
+        "type": "string",
+        "description": "Image URL (template)",
+        "maxLength": 500
+       },
+       "image": {
+        "type": "string",
+        "description": "Image URL (template), or attachment://card.png for a card step's image",
+        "maxLength": 500
+       }
+      }
+     }
+    }
+   }
+  },
+  "jsonFields": [
+   "components"
+  ],
+  "numberFields": []
+ },
+ {
+  "do": "send_message",
+  "label": "Send a message",
+  "category": "Messages",
+  "description": "Post a message in a channel; `saveAs` keeps its id as {{sent.<saveAs>}}",
+  "example": {
+   "do": "send_message",
+   "channelId": "$channel",
+   "content": "Something happened"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Post a message in a channel; `saveAs` keeps its id as {{sent.<saveAs>}}",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "content": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "embeds": {
+     "type": "array",
+     "maxItems": 10,
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+       },
+       "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+       },
+       "url": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "color": {
+        "type": "string",
+        "description": "A number, `#rrggbb`, or a template that gives one ({{data.team.color}}) (a number or a {{placeholder}})"
+       },
+       "fields": {
+        "type": "array",
+        "maxItems": 25,
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 256
+          },
+          "value": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 1024
+          },
+          "inline": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "name",
+          "value"
+         ]
+        }
+       },
+       "footer": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       },
+       "thumbnail": {
+        "type": "string",
+        "description": "Image URL (template)",
+        "maxLength": 500
+       },
+       "image": {
+        "type": "string",
+        "description": "Image URL (template), or attachment://card.png for a card step's image",
+        "maxLength": 500
+       }
+      }
+     }
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "channelId"
+   ]
+  },
+  "jsonFields": [
+   "components"
+  ],
+  "numberFields": []
+ },
+ {
+  "do": "open_modal",
+  "label": "Open a form",
+  "category": "Messages",
+  "description": "Open a modal (must be the only step)",
+  "example": {
+   "do": "open_modal",
+   "modal": "form-1"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Open a modal (must be the only step)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "modal": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "modal"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "dm",
+  "label": "Direct message",
+  "category": "Messages",
+  "description": "Send a direct message (fails quietly when the member closed their DMs)",
+  "example": {
+   "do": "dm",
+   "content": "Thanks for joining, {{user.name}}!"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Send a direct message (fails quietly when the member closed their DMs)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "content": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "embeds": {
+     "type": "array",
+     "maxItems": 10,
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+       },
+       "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+       },
+       "url": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "color": {
+        "type": "string",
+        "description": "A number, `#rrggbb`, or a template that gives one ({{data.team.color}}) (a number or a {{placeholder}})"
+       },
+       "fields": {
+        "type": "array",
+        "maxItems": 25,
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 256
+          },
+          "value": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 1024
+          },
+          "inline": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "name",
+          "value"
+         ]
+        }
+       },
+       "footer": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       },
+       "thumbnail": {
+        "type": "string",
+        "description": "Image URL (template)",
+        "maxLength": 500
+       },
+       "image": {
+        "type": "string",
+        "description": "Image URL (template), or attachment://card.png for a card step's image",
+        "maxLength": 500
+       }
+      }
+     }
+    }
+   }
+  },
+  "jsonFields": [
+   "components"
+  ],
+  "numberFields": []
+ },
+ {
+  "do": "poll",
+  "label": "Poll",
+  "category": "Messages",
+  "description": "Post a Discord poll (votes and results are Discord's own)",
+  "example": {
+   "do": "poll",
+   "question": "Which game next?",
+   "answers": [
+    {
+     "text": "Tekken"
+    },
+    {
+     "text": "2XKO"
+    }
+   ],
+   "hours": 24
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Post a Discord poll (votes and results are Discord's own)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "question": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 300
+    },
+    "answers": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 10,
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 55
+       },
+       "emoji": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       }
+      },
+      "required": [
+       "text"
+      ]
+     }
+    },
+    "hours": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 768,
+     "default": 24
+    },
+    "multiselect": {
+     "type": "boolean"
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "question",
+    "answers"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "add_role",
+  "label": "Give a role",
+  "category": "Discord",
+  "description": "Give a role (to whoever triggered it, or to `userId`, a template)",
+  "example": {
+   "do": "add_role",
+   "roleId": "333333333333333333"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Give a role (to whoever triggered it, or to `userId`, a template)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "roleId": {
+     "type": "string"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    }
+   },
+   "required": [
+    "roleId"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "remove_role",
+  "label": "Take a role",
+  "category": "Discord",
+  "description": "Take a role",
+  "example": {
+   "do": "remove_role",
+   "roleId": "333333333333333333"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Take a role",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "roleId": {
+     "type": "string"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    }
+   },
+   "required": [
+    "roleId"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "delete_message",
+  "label": "Delete a message",
+  "category": "Discord",
+  "description": "Delete a message (the one the button is on, by default)",
+  "example": {
+   "do": "delete_message"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Delete a message (the one the button is on, by default)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "messageId": {
+     "type": "string"
+    }
+   }
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "pin_message",
+  "label": "Pin a message",
+  "category": "Discord",
+  "description": "Pin (or unpin) a message",
+  "example": {
+   "do": "pin_message"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Pin (or unpin) a message",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "messageId": {
+     "type": "string"
+    },
+    "unpin": {
+     "type": "boolean"
+    }
+   }
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "react",
+  "label": "React",
+  "category": "Discord",
+  "description": "Add a reaction from the bot",
+  "example": {
+   "do": "react",
+   "emoji": "✅"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Add a reaction from the bot",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "messageId": {
+     "type": "string"
+    },
+    "emoji": {
+     "type": "string",
+     "description": "A unicode emoji, or name:id for a custom one",
+     "minLength": 1,
+     "maxLength": 64
+    }
+   },
+   "required": [
+    "emoji"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "toggle_role",
+  "label": "Toggle a role",
+  "category": "Discord",
+  "description": "Give the role if missing, take it if present; {{var.<saveAs>}} is `added` or `removed`",
+  "example": {
+   "do": "toggle_role",
+   "roleId": "{{value}}",
+   "saveAs": "change"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Give the role if missing, take it if present; {{var.<saveAs>}} is `added` or `removed`",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "roleId": {
+     "type": "string"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "roleId"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "timeout",
+  "label": "Time out",
+  "category": "Discord",
+  "description": "Time a member out (they cannot write or speak)",
+  "example": {
+   "do": "timeout",
+   "userId": "{{option.member}}",
+   "minutes": 10,
+   "reason": "Spam"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Time a member out (they cannot write or speak)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "minutes": {
+     "type": "string",
+     "description": "Up to 40320 (28 days); 0 lifts it (a number or a {{placeholder}})"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 400
+    }
+   },
+   "required": [
+    "userId",
+    "minutes"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "minutes"
+  ]
+ },
+ {
+  "do": "kick",
+  "label": "Kick",
+  "category": "Discord",
+  "description": "Remove a member from the server",
+  "example": {
+   "do": "kick",
+   "userId": "{{option.member}}",
+   "reason": "Rules"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Remove a member from the server",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 400
+    }
+   },
+   "required": [
+    "userId"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "ban",
+  "label": "Ban",
+  "category": "Discord",
+  "description": "Ban a member",
+  "example": {
+   "do": "ban",
+   "userId": "{{option.member}}",
+   "reason": "Rules"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Ban a member",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 400
+    },
+    "deleteMessageHours": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 168
+    }
+   },
+   "required": [
+    "userId"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "set_nickname",
+  "label": "Set a nickname",
+  "category": "Discord",
+  "description": "Change a member's nickname (empty = back to their name)",
+  "example": {
+   "do": "set_nickname",
+   "nickname": "{{input.name}}"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Change a member's nickname (empty = back to their name)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "nickname": {
+     "type": "string",
+     "maxLength": 200
+    }
+   },
+   "required": [
+    "nickname"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "create_thread",
+  "label": "Open a thread",
+  "category": "Discord",
+  "description": "Open a thread (tickets, matches, help desks)",
+  "example": {
+   "do": "create_thread",
+   "name": "ticket-{{user.name}}",
+   "private": true,
+   "saveAs": "thread"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Open a thread (tickets, matches, help desks)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "messageId": {
+     "type": "string",
+     "description": "Start it on this message; without it, a thread of its own"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "private": {
+     "type": "boolean",
+     "description": "Only invited members and moderators see it"
+    },
+    "invite": {
+     "type": "string",
+     "description": "Add this member (default: whoever triggered it, for a private thread)",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "Its id as {{sent.<saveAs>}}: send_message there with channelId {{sent.<saveAs>}}",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "close_thread",
+  "label": "Close a thread",
+  "category": "Discord",
+  "description": "Archive a thread (and lock it so only moderators reopen it)",
+  "example": {
+   "do": "close_thread"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Archive a thread (and lock it so only moderators reopen it)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "lock": {
+     "type": "boolean",
+     "default": true
+    }
+   }
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "slowmode",
+  "label": "Slowmode",
+  "category": "Discord",
+  "description": "Set a channel's slowmode",
+  "example": {
+   "do": "slowmode",
+   "seconds": 30
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Set a channel's slowmode",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "channelId": {
+     "type": "string"
+    },
+    "seconds": {
+     "type": "string",
+     "description": "0 (off) to 21600 (6 h) (a number or a {{placeholder}})"
+    }
+   },
+   "required": [
+    "seconds"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "seconds"
+  ]
+ },
+ {
+  "do": "card",
+  "label": "Image card",
+  "category": "Rewards",
+  "description": "Draw an image card; the next message (or the answer itself) carries it as <name>.png",
+  "example": {
+   "do": "card",
+   "kind": "rank"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Draw an image card; the next message (or the answer itself) carries it as <name>.png",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "global": {
+     "type": "boolean",
+     "description": "The member's balance across every server of this bot (credits, global XP)"
+    },
+    "kind": {
+     "type": "string",
+     "description": "rank: level and XP; wallet: a balance; leaderboard: the top 10; stat: your title and value",
+     "enum": [
+      "rank",
+      "wallet",
+      "leaderboard",
+      "stat"
+     ]
+    },
+    "userId": {
+     "type": "string",
+     "description": "Whose card (default: whoever triggered it)",
+     "maxLength": 100
+    },
+    "currency": {
+     "type": "string",
+     "description": "For wallet and leaderboard (xp shows levels)",
+     "pattern": "^[a-z0-9_-]{1,32}$",
+     "default": "coins"
+    },
+    "title": {
+     "type": "string",
+     "description": "wallet: the currency's name; leaderboard and stat: the title",
+     "maxLength": 200
+    },
+    "value": {
+     "type": "string",
+     "description": "stat: the big value (a template)",
+     "maxLength": 200
+    },
+    "subtitle": {
+     "type": "string",
+     "description": "stat and wallet: a line under it",
+     "maxLength": 200
+    },
+    "withMember": {
+     "type": "boolean",
+     "description": "stat: draw the member's avatar"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10
+    },
+    "accent": {
+     "type": "string",
+     "description": "#rrggbb or a template giving one",
+     "maxLength": 200
+    },
+    "background": {
+     "type": "string",
+     "description": "#rrggbb or a template giving one",
+     "maxLength": 200
+    },
+    "name": {
+     "type": "string",
+     "description": "The file: card.png; an embed shows it with image: attachment://card.png",
+     "pattern": "^[a-z0-9_-]{1,32}$",
+     "default": "card"
+    }
+   },
+   "required": [
+    "kind"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "wallet_add",
+  "label": "Give coins or XP",
+  "category": "Rewards",
+  "description": "Give coins, XP or any currency (a negative amount takes, never below 0)",
+  "example": {
+   "do": "wallet_add",
+   "currency": "coins",
+   "amount": 50,
+   "saveAs": "balance"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Give coins, XP or any currency (a negative amount takes, never below 0)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "global": {
+     "type": "boolean",
+     "description": "The member's balance across every server of this bot (credits, global XP)"
+    },
+    "currency": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$",
+     "default": "coins"
+    },
+    "amount": {
+     "type": "string",
+     "description": "A number or a {{placeholder}}"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "The new balance",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "amount"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "amount"
+  ]
+ },
+ {
+  "do": "wallet_take",
+  "label": "Charge a price",
+  "category": "Rewards",
+  "description": "Charge a price: all or nothing",
+  "example": {
+   "do": "wallet_take",
+   "currency": "coins",
+   "amount": 100,
+   "else": "You need 100 coins."
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Charge a price: all or nothing",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "global": {
+     "type": "boolean",
+     "description": "The member's balance across every server of this bot (credits, global XP)"
+    },
+    "currency": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$",
+     "default": "coins"
+    },
+    "amount": {
+     "type": "string",
+     "description": "A number or a {{placeholder}}"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "The new balance",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "else": {
+     "type": "string",
+     "description": "When the balance is short: this answer, and stop (default: 'Not enough <currency>.')",
+     "minLength": 1,
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "amount"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "amount"
+  ]
+ },
+ {
+  "do": "wallet_get",
+  "label": "Read a balance",
+  "category": "Rewards",
+  "description": "Read a balance into {{var.<saveAs>}} (and the place in the server into {{var.<saveAs>_rank}})",
+  "example": {
+   "do": "wallet_get",
+   "currency": "coins",
+   "saveAs": "balance"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Read a balance into {{var.<saveAs>}} (and the place in the server into {{var.<saveAs>_rank}})",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "global": {
+     "type": "boolean",
+     "description": "The member's balance across every server of this bot (credits, global XP)"
+    },
+    "currency": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$",
+     "default": "coins"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "leaderboard",
+  "label": "Leaderboard",
+  "category": "Rewards",
+  "description": "The top balances as text in {{var.<saveAs>}}",
+  "example": {
+   "do": "leaderboard",
+   "currency": "coins",
+   "limit": 10,
+   "saveAs": "top"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "The top balances as text in {{var.<saveAs>}}",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "global": {
+     "type": "boolean",
+     "description": "The member's balance across every server of this bot (credits, global XP)"
+    },
+    "currency": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$",
+     "default": "coins"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 25,
+     "default": 10
+    },
+    "line": {
+     "type": "string",
+     "description": "One line: {{rank}} {{user}} {{balance}}",
+     "maxLength": 200,
+     "default": "**{{rank}}.** <@{{user}}> — {{balance|number}}"
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "item_add",
+  "label": "Give an item",
+  "category": "Rewards",
+  "description": "Put an item in a member's inventory; {{var.<saveAs>}} is how many they have now",
+  "example": {
+   "do": "item_add",
+   "item": "badge-champion",
+   "quantity": 1
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Put an item in a member's inventory; {{var.<saveAs>}} is how many they have now",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "item": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "quantity": {
+     "type": "string",
+     "description": "A number or a {{placeholder}}"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "item"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "quantity"
+  ]
+ },
+ {
+  "do": "item_take",
+  "label": "Use up an item",
+  "category": "Rewards",
+  "description": "Use up an item: all or nothing, like `wallet_take`",
+  "example": {
+   "do": "item_take",
+   "item": "ticket",
+   "quantity": 1,
+   "else": "You need a ticket."
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Use up an item: all or nothing, like `wallet_take`",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "item": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "quantity": {
+     "type": "string",
+     "description": "A number or a {{placeholder}}"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "else": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "item"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "quantity"
+  ]
+ },
+ {
+  "do": "activity_get",
+  "label": "Read activity",
+  "category": "Rewards",
+  "description": "A member's messages or voice minutes in a period",
+  "example": {
+   "do": "activity_get",
+   "metric": "messages",
+   "days": 7,
+   "saveAs": "week"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "A member's messages or voice minutes in a period",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "metric": {
+     "type": "string",
+     "description": "voice: minutes",
+     "enum": [
+      "messages",
+      "voice"
+     ],
+     "default": "messages"
+    },
+    "days": {
+     "type": "integer",
+     "description": "Since how many days ago (0 = today); none = all time",
+     "minimum": 0,
+     "maximum": 3650
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "The count; {{var.<saveAs>_rank}} the place",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "activity_top",
+  "label": "Activity leaderboard",
+  "category": "Rewards",
+  "description": "The most active members of a period, as text (weekly leaderboards)",
+  "example": {
+   "do": "activity_top",
+   "metric": "messages",
+   "days": 7,
+   "saveAs": "top"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "The most active members of a period, as text (weekly leaderboards)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "metric": {
+     "type": "string",
+     "enum": [
+      "messages",
+      "voice"
+     ],
+     "default": "messages"
+    },
+    "days": {
+     "type": "integer",
+     "description": "The last N days (7 = this week)",
+     "minimum": 0,
+     "maximum": 3650,
+     "default": 7
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 25,
+     "default": 10
+    },
+    "line": {
+     "type": "string",
+     "maxLength": 200,
+     "default": "**{{rank}}.** <@{{user}}> — {{value|number}}"
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "Text; {{var.<saveAs>_first}} is the winner's id, _list the rows",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "item_random",
+  "label": "Random catalog item",
+  "category": "Rewards",
+  "description": "A random catalog item (common 60, uncommon 25, rare 10, epic 4, legendary 1, times its drop weight) into the inventory",
+  "example": {
+   "do": "item_random",
+   "saveAs": "drop"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "A random catalog item (common 60, uncommon 25, rare 10, epic 4, legendary 1, times its drop weight) into the inventory",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "item",
+      "consumable",
+      "role",
+      "badge",
+      "background",
+      "pet"
+     ]
+    },
+    "rarity": {
+     "type": "string",
+     "description": "Only this rarity; none = weighted by rarity",
+     "enum": [
+      "common",
+      "uncommon",
+      "rare",
+      "epic",
+      "legendary"
+     ]
+    },
+    "userId": {
+     "type": "string",
+     "description": "Who gets it (default: whoever triggered it)",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "{{var.<saveAs>}} the id; _name _emoji _rarity _color _image _count",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "item_transfer",
+  "label": "Give an item to someone",
+  "category": "Rewards",
+  "description": "Move items from one member to another: all or nothing (items marked not tradeable refuse)",
+  "example": {
+   "do": "item_transfer",
+   "item": "ticket",
+   "to": "{{option.member}}"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Move items from one member to another: all or nothing (items marked not tradeable refuse)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "item": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "quantity": {
+     "type": "string",
+     "description": "A number or a {{placeholder}}"
+    },
+    "from": {
+     "type": "string",
+     "description": "Default: whoever triggered it",
+     "maxLength": 100
+    },
+    "to": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "else": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "item",
+    "to"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "quantity"
+  ]
+ },
+ {
+  "do": "item_use",
+  "label": "Use an item",
+  "category": "Rewards",
+  "description": "Tell every module a member used an item (runs `item_used` triggers); take it first with item_take",
+  "example": {
+   "do": "item_use",
+   "item": "potion"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Tell every module a member used an item (runs `item_used` triggers); take it first with item_take",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "item": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    }
+   },
+   "required": [
+    "item"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "item_get",
+  "label": "Count an item",
+  "category": "Rewards",
+  "description": "How many of an item a member has",
+  "example": {
+   "do": "item_get",
+   "item": "ticket",
+   "saveAs": "tickets"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "How many of an item a member has",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "item": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "item",
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "list_join",
+  "label": "Join a list",
+  "category": "Rewards",
+  "description": "Join or leave a list of members (entries, a queue, a team)",
+  "example": {
+   "do": "list_join",
+   "list": "raffle",
+   "mode": "toggle",
+   "saveAs": "entry"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Join or leave a list of members (entries, a queue, a team)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "list": {
+     "type": "string",
+     "description": "May contain {{...}}; expanded before use",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "userId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "join",
+      "leave",
+      "toggle"
+     ],
+     "default": "join"
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "`joined`, `left` or `already`; {{var.<saveAs>_count}} is how many are in",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "list"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "list_pick",
+  "label": "Draw from a list",
+  "category": "Rewards",
+  "description": "Draw random members from a list (raffles, giveaways)",
+  "example": {
+   "do": "list_pick",
+   "list": "raffle",
+   "count": 1,
+   "saveAs": "winner"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Draw random members from a list (raffles, giveaways)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "list": {
+     "type": "string",
+     "description": "May contain {{...}}; expanded before use",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 50,
+     "default": 1
+    },
+    "remove": {
+     "type": "boolean",
+     "description": "Take the winners out of the list"
+    },
+    "saveAs": {
+     "type": "string",
+     "description": "Mentions joined with ', '; {{var.<saveAs>_list}} as a list of ids",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "list",
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "list_count",
+  "label": "Count a list",
+  "category": "Rewards",
+  "description": "How many members are in a list",
+  "example": {
+   "do": "list_count",
+   "list": "raffle",
+   "saveAs": "entries"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "How many members are in a list",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "list": {
+     "type": "string",
+     "description": "May contain {{...}}; expanded before use",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "list",
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "list_clear",
+  "label": "Empty a list",
+  "category": "Rewards",
+  "description": "Empty a list",
+  "example": {
+   "do": "list_clear",
+   "list": "raffle"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Empty a list",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "list": {
+     "type": "string",
+     "description": "May contain {{...}}; expanded before use",
+     "minLength": 1,
+     "maxLength": 64
+    }
+   },
+   "required": [
+    "list"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "kv_increment",
+  "label": "Count up",
+  "category": "Flow and data",
+  "description": "Add to a number in this blueprint's state",
+  "example": {
+   "do": "kv_increment",
+   "key": "uses",
+   "by": 1
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Add to a number in this blueprint's state",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "description": "Key in this blueprint's state. May contain {{user.id}}; expanded before use",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "by": {
+     "type": "integer",
+     "minimum": -1000,
+     "maximum": 1000
+    }
+   },
+   "required": [
+    "key",
+    "by"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "kv_set",
+  "label": "Remember a value",
+  "category": "Flow and data",
+  "description": "Set a value in this blueprint's state (strings are templates)",
+  "example": {
+   "do": "kv_set",
+   "key": "last-winner",
+   "value": "{{user.id}}"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Set a value in this blueprint's state (strings are templates)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "description": "Key in this blueprint's state. May contain {{user.id}}; expanded before use",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "value": {
+     "type": "string",
+     "description": "A number or a {{placeholder}}"
+    }
+   },
+   "required": [
+    "key",
+    "value"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": [
+   "value"
+  ]
+ },
+ {
+  "do": "stop",
+  "label": "Stop (a check)",
+  "category": "Flow and data",
+  "description": "Stop here (with `if`: a check). With `content`, that is the answer (only the member sees it by default)",
+  "example": {
+   "do": "stop",
+   "if": {
+    "left": "{{option.amount}}",
+    "op": "lt",
+    "right": "1"
+   },
+   "content": "At least 1."
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Stop here (with `if`: a check). With `content`, that is the answer (only the member sees it by default)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "content": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "ephemeral": {
+     "type": "boolean",
+     "default": true
+    }
+   }
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "cooldown",
+  "label": "Cooldown",
+  "category": "Flow and data",
+  "description": "Stop with a message when this ran less than `seconds` ago (for the member, the channel or the server)",
+  "example": {
+   "do": "cooldown",
+   "seconds": 60,
+   "per": "user"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Stop with a message when this ran less than `seconds` ago (for the member, the channel or the server)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "seconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 2592000
+    },
+    "per": {
+     "type": "string",
+     "enum": [
+      "user",
+      "channel",
+      "guild"
+     ],
+     "default": "user"
+    },
+    "key": {
+     "type": "string",
+     "description": "Share one cooldown between commands (default: this list of steps)",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "message": {
+     "type": "string",
+     "description": "Default: 'Wait <time>.' ({{cooldown.left}} is the time left)",
+     "minLength": 1,
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "seconds"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "set_var",
+  "label": "Save a value",
+  "category": "Flow and data",
+  "description": "Save a text as {{var.<name>}} (a template, with filters)",
+  "example": {
+   "do": "set_var",
+   "name": "greeting",
+   "value": "Hi {{user.name|title}}"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Save a text as {{var.<name>}} (a template, with filters)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "value": {
+     "type": "string",
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "name",
+    "value"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "random",
+  "label": "Random / loot table",
+  "category": "Flow and data",
+  "description": "A random whole number between min and max, or one of `pick` by weight: {{var.<saveAs>}}",
+  "example": {
+   "do": "random",
+   "saveAs": "roll",
+   "min": 1,
+   "max": 6
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "A random whole number between min and max, or one of `pick` by weight: {{var.<saveAs>}}",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "min": {
+     "type": "integer",
+     "minimum": -9007199254740991,
+     "maximum": 9007199254740991
+    },
+    "max": {
+     "type": "integer",
+     "minimum": -9007199254740991,
+     "maximum": 9007199254740991
+    },
+    "pick": {
+     "type": "array",
+     "description": "A loot table: one value, by weight",
+     "minItems": 1,
+     "maxItems": 100,
+     "items": {
+      "type": "object",
+      "properties": {
+       "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+       },
+       "weight": {
+        "type": "number",
+        "maximum": 1000000,
+        "default": 1
+       }
+      },
+      "required": [
+       "value"
+      ]
+     }
+    }
+   },
+   "required": [
+    "saveAs"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "math",
+  "label": "Arithmetic",
+  "category": "Flow and data",
+  "description": "Arithmetic (never code): {{var.<saveAs>}}",
+  "example": {
+   "do": "math",
+   "saveAs": "total",
+   "expr": "{{var.roll}} * 10"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Arithmetic (never code): {{var.<saveAs>}}",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "expr": {
+     "type": "string",
+     "description": "Numbers, + - * / % ( ), min() max() round() floor() ceil() abs(); placeholders are filled first",
+     "minLength": 1,
+     "maxLength": 300
+    }
+   },
+   "required": [
+    "saveAs",
+    "expr"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "later",
+  "label": "Later",
+  "category": "Flow and data",
+  "description": "Run these steps later (reminders, timed roles, ends of events). They see the values of now",
+  "example": {
+   "do": "later",
+   "minutes": 60,
+   "steps": [
+    {
+     "do": "dm",
+     "content": "Reminder!"
+    }
+   ]
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Run these steps later (reminders, timed roles, ends of events). They see the values of now",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "minutes": {
+     "type": "string",
+     "description": "1 minute to 30 days (a number or a {{placeholder}})"
+    }
+   },
+   "required": [
+    "minutes"
+   ]
+  },
+  "jsonFields": [
+   "steps"
+  ],
+  "numberFields": [
+   "minutes"
+  ]
+ },
+ {
+  "do": "ai_reply",
+  "label": "Ask the AI",
+  "category": "Kons and AI",
+  "description": "Ask a core agent; its answer is {{ai.reply}} for the next steps. Never with tools",
+  "example": {
+   "do": "ai_reply",
+   "agentId": "support",
+   "prompt": "{{option.question}}"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Ask a core agent; its answer is {{ai.reply}} for the next steps. Never with tools",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "agentId": {
+     "type": "string",
+     "description": "A core agent identity: it brings the model (your key, or Ollama)",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "prompt": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "cooldownSeconds": {
+     "type": "integer",
+     "description": "Per member: a model costs money",
+     "minimum": 0,
+     "maximum": 3600,
+     "default": 10
+    }
+   },
+   "required": [
+    "agentId",
+    "prompt"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "kon_call",
+  "label": "Call another kon",
+  "category": "Kons and AI",
+  "description": "Call another kon's operation with the bot's agent key; the answer is {{call.<saveAs>.*}}",
+  "example": {
+   "do": "kon_call",
+   "method": "GET",
+   "path": "/blog?limit=1",
+   "saveAs": "posts"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Call another kon's operation with the bot's agent key; the answer is {{call.<saveAs>.*}}",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "method": {
+     "type": "string",
+     "enum": [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE"
+     ],
+     "default": "GET"
+    },
+    "path": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 500,
+     "pattern": "^\\/[a-z0-9][a-z0-9-]*(\\/|$|\\?)"
+    },
+    "saveAs": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "emit_event",
+  "label": "Emit an event",
+  "category": "Kons and AI",
+  "description": "Emit `dc:blueprint:<name>` on the core's bus: other kons and actions react to it",
+  "example": {
+   "do": "emit_event",
+   "name": "quest:done",
+   "data": {
+    "user": "{{user.id}}"
+   }
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Emit `dc:blueprint:<name>` on the core's bus: other kons and actions react to it",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9:._-]{0,99}$"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "post_panel",
+  "label": "Post a live panel",
+  "category": "Kons and AI",
+  "description": "Post a live panel; the bot keeps it up to date",
+  "example": {
+   "do": "post_panel",
+   "panel": "panel-1",
+   "channelId": "$channel"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Post a live panel; the bot keeps it up to date",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "panel": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "channelId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "panel",
+    "channelId"
+   ]
+  },
+  "jsonFields": [],
+  "numberFields": []
+ },
+ {
+  "do": "refresh_panels",
+  "label": "Redraw panels",
+  "category": "Kons and AI",
+  "description": "Redraw this blueprint's panels in the server (all, or one)",
+  "example": {
+   "do": "refresh_panels"
+  },
+  "formSchema": {
+   "type": "object",
+   "description": "Redraw this blueprint's panels in the server (all, or one)",
+   "properties": {
+    "if": {
+     "type": "object",
+     "description": "Run this step only when the condition holds",
+     "properties": {
+      "left": {
+       "type": "string",
+       "maxLength": 500
+      },
+      "op": {
+       "type": "string",
+       "description": "`in`/`not_in`: `right` is a list (comma-separated, or a JSON array from a call)",
+       "enum": [
+        "eq",
+        "neq",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty",
+        "in",
+        "not_in"
+       ]
+      },
+      "right": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "left",
+      "op"
+     ]
+    },
+    "panel": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+   }
+  },
+  "jsonFields": [],
+  "numberFields": []
+ }
+]

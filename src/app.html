@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="%lang%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="%sveltekit.assets%/favicon.png" type="image/png" sizes="64x64" />
+    <link rel="icon" href="%sveltekit.assets%/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
+    <!-- The remembered theme, before paint (ThemeToggle keeps it in sync after). -->
+    <script>
+      try { document.documentElement.dataset.tallaoTheme = localStorage.getItem("ktg-studio-theme") === "light" ? "light" : "dark"; } catch {}
+    </script>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

@@ -1,0 +1,3056 @@
+[
+ {
+  "id": "welcome",
+  "name": "Welcome",
+  "description": "Greets who joins (in a channel and, if you like, by DM) and says goodbye to who leaves.",
+  "intents": 2,
+  "events": [
+   "GUILD_MEMBER_ADD",
+   "GUILD_MEMBER_REMOVE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channelId": {
+     "type": "string",
+     "pattern": "^\\d{15,20}$",
+     "title": "Channel id",
+     "description": "Where the welcome message goes"
+    },
+    "message": {
+     "default": "Welcome to the server, {{user.mention}}!",
+     "title": "Message",
+     "description": "{{user.mention}} and {{user.name}} are filled in",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "dmMessage": {
+     "title": "DM to the newcomer",
+     "description": "Rules, links, a first step; empty = none",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "leaveChannelId": {
+     "title": "Goodbye channel id",
+     "description": "Empty = no goodbye message",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "leaveMessage": {
+     "default": "{{user.name}} left the server.",
+     "title": "Goodbye message",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "channelId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "autorole",
+  "name": "Auto role",
+  "description": "Gives roles to everyone who joins. The bot's own role must be above them.",
+  "intents": 2,
+  "events": [
+   "GUILD_MEMBER_ADD"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "roleIds": {
+     "minItems": 1,
+     "maxItems": 5,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     },
+     "title": "Role ids",
+     "description": "Up to 5; paste or type each id"
+    }
+   },
+   "required": [
+    "roleIds"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "ai",
+  "name": "AI answers",
+  "description": "A slash command that asks one of the core's agents (your own key or Ollama). Never with tools.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "agentId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100,
+     "title": "Agent",
+     "description": "The core agent identity that answers (its model and key)"
+    },
+    "commandName": {
+     "default": "ask",
+     "title": "Command name",
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "cooldownSeconds": {
+     "default": 10,
+     "title": "Cooldown per member (seconds)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3600
+    },
+    "ephemeral": {
+     "default": false,
+     "title": "Only the asker sees the answer",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "agentId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "announcements",
+  "name": "Kon announcements",
+  "description": "Posts in a channel when another kon emits an event (a post published, an order paid, a set updated…).",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "rules": {
+     "minItems": 1,
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}:[a-z0-9:._-]{1,200}$",
+        "title": "Event",
+        "description": "<kon>:<event>, e.g. blog:post:published"
+       },
+       "channelId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Channel id"
+       },
+       "message": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000,
+        "title": "Message",
+        "description": "{{event.<field>}} is filled in"
+       }
+      },
+      "required": [
+       "event",
+       "channelId",
+       "message"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Rules",
+     "description": "When an event happens, post a message in a channel"
+    }
+   },
+   "required": [
+    "rules"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "achievements",
+  "name": "Achievements",
+  "description": "Goals on messages, voice minutes, level, coins, daily streak or pet level, unlocked once with a reward and an announcement.",
+  "intents": 640,
+  "events": [
+   "MESSAGE_CREATE",
+   "VOICE_STATE_UPDATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "achievements": {
+     "default": [
+      {
+       "id": "first-words",
+       "name": "First words",
+       "emoji": "💬",
+       "metric": "messages",
+       "goal": 1,
+       "rewardCoins": 0
+      },
+      {
+       "id": "chatterbox",
+       "name": "Chatterbox",
+       "emoji": "🗣️",
+       "metric": "messages",
+       "goal": 1000,
+       "rewardCoins": 500
+      },
+      {
+       "id": "level-10",
+       "name": "Level 10",
+       "emoji": "⭐",
+       "metric": "level",
+       "goal": 10,
+       "rewardCoins": 1000
+      }
+     ],
+     "title": "Achievements",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,32}$",
+        "title": "Id",
+        "description": "Lowercase; never change it (unlocks are kept by it)"
+       },
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "title": "Name"
+       },
+       "description": {
+        "title": "Description",
+        "type": "string",
+        "maxLength": 200
+       },
+       "emoji": {
+        "title": "Emoji",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "metric": {
+        "type": "string",
+        "enum": [
+         "messages",
+         "voice-minutes",
+         "level",
+         "coins",
+         "daily-streak",
+         "pet-level"
+        ],
+        "title": "Condition",
+        "description": "messages, voice-minutes, level, coins, daily-streak or pet-level"
+       },
+       "goal": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000000,
+        "title": "At least"
+       },
+       "rewardCoins": {
+        "default": 0,
+        "title": "Reward: coins",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000
+       },
+       "rewardRoleId": {
+        "title": "Reward: role id",
+        "description": "The bot's role must be above it",
+        "type": "string",
+        "pattern": "^\\d{15,20}$"
+       },
+       "rewardItem": {
+        "title": "Reward: item id",
+        "description": "A catalog item, e.g. a badge",
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,64}$"
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "metric",
+       "goal"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "announce": {
+     "default": "channel",
+     "title": "Announce unlocks",
+     "description": "channel, dm or off",
+     "type": "string",
+     "enum": [
+      "channel",
+      "dm",
+      "off"
+     ]
+    },
+    "announceChannelId": {
+     "title": "Announce channel id",
+     "description": "Empty = where the member wrote",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "checkEverySeconds": {
+     "default": 60,
+     "title": "Check a member at most every N seconds",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3600
+    },
+    "symbol": {
+     "default": "🪙",
+     "title": "Coin symbol",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "invites",
+  "name": "Invite tracker",
+  "description": "Who invited whom: /invites count and leaderboard, a join message with the inviter, fake accounts apart, rewards at N invites.",
+  "intents": 66,
+  "events": [
+   "GUILD_CREATE",
+   "GUILD_MEMBER_ADD",
+   "GUILD_MEMBER_REMOVE",
+   "INVITE_CREATE",
+   "INVITE_DELETE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channelId": {
+     "title": "Join message channel id",
+     "description": "Empty = no join message",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "joinMessage": {
+     "default": "{{user.mention}} joined, invited by {{inviter.mention}} ({{inviter.count}} invites).",
+     "title": "Join message",
+     "description": "{{user.mention}}, {{inviter.mention}}, {{inviter.name}}, {{inviter.count}}, {{invite.code}}",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "unknownMessage": {
+     "default": "{{user.mention}} joined.",
+     "title": "Join message when the invite is unknown",
+     "description": "Vanity URL, Server Discovery, two joins at once; empty = say nothing",
+     "type": "string",
+     "maxLength": 2000
+    },
+    "fakeAccountDays": {
+     "default": 7,
+     "title": "Fake: accounts younger than N days",
+     "description": "They are counted as fake, not as invites; 0 = never",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 365
+    },
+    "rewards": {
+     "default": [],
+     "title": "Rewards",
+     "description": "A role and/or coins the first time a member reaches N invites",
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "invites": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100000,
+        "title": "Invites"
+       },
+       "roleId": {
+        "title": "Role id",
+        "type": "string",
+        "pattern": "^\\d{15,20}$"
+       },
+       "coins": {
+        "default": 0,
+        "title": "Coins",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000
+       }
+      },
+      "required": [
+       "invites"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "sticky-roles",
+  "name": "Sticky roles",
+  "description": "Saves a member's roles when they leave and gives them back when they rejoin, except the roles you leave out.",
+  "intents": 2,
+  "events": [
+   "GUILD_MEMBER_ADD",
+   "GUILD_MEMBER_UPDATE",
+   "GUILD_MEMBER_REMOVE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "excludedRoleIds": {
+     "default": [],
+     "title": "Roles never given back",
+     "description": "Muted, verified, temporary…",
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "onlyRoleIds": {
+     "default": [],
+     "title": "Keep only these roles",
+     "description": "Empty = every role but the ones left out",
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "temp-roles",
+  "name": "Temporary roles",
+  "description": "/temprole add <member> <role> <duration>: the role goes away by itself, even after a restart; /temprole remove and list.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "maxDays": {
+     "default": 365,
+     "title": "Longest duration (days)",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 365
+    },
+    "allowedRoleIds": {
+     "default": [],
+     "title": "Roles that may be given",
+     "description": "Empty = any role below the giver's highest",
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "logChannelId": {
+     "title": "Log channel id",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "voice-roles",
+  "name": "Voice roles",
+  "description": "A role while a member is in a voice channel (one per channel, or one for any): taken back when they leave.",
+  "intents": 128,
+  "events": [
+   "VOICE_STATE_UPDATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "links": {
+     "default": [],
+     "title": "Per channel",
+     "description": "This role while in that voice channel",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "channelId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Voice channel id"
+       },
+       "roleId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Role id"
+       }
+      },
+      "required": [
+       "channelId",
+       "roleId"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "anyChannelRoleId": {
+     "title": "Role in any voice channel",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "ignoredChannelIds": {
+     "default": [],
+     "title": "Voice channels that give no role",
+     "description": "AFK, stages…",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "counting",
+  "name": "Counting",
+  "description": "A counting channel: members count up one by one, never twice in a row; a wrong number resets it. Needs the Message Content intent.",
+  "intents": 33280,
+  "events": [
+   "MESSAGE_CREATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channelId": {
+     "type": "string",
+     "pattern": "^\\d{15,20}$",
+     "title": "Counting channel id"
+    },
+    "onWrong": {
+     "default": "reset",
+     "title": "A wrong number",
+     "description": "reset the count, or only warn",
+     "type": "string",
+     "enum": [
+      "reset",
+      "warn"
+     ]
+    },
+    "react": {
+     "default": true,
+     "title": "React ✅ and ❌",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "channelId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "reaction-roles",
+  "name": "Reaction roles",
+  "description": "React to a message to get a role; remove the reaction to lose it.",
+  "intents": 1024,
+  "events": [
+   "MESSAGE_REACTION_ADD",
+   "MESSAGE_REACTION_REMOVE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "rules": {
+     "minItems": 1,
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "messageId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Message id"
+       },
+       "emoji": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "title": "Emoji",
+        "description": "A unicode emoji, or name:id for a custom one"
+       },
+       "roleId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Role id"
+       }
+      },
+      "required": [
+       "messageId",
+       "emoji",
+       "roleId"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Rules"
+    },
+    "keepOnRemove": {
+     "default": false,
+     "title": "Keep the role when the reaction is removed",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "rules"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "auto-purge",
+  "name": "Auto purge",
+  "description": "Clears channels on a schedule (up to 100 messages a run, younger than 14 days; pins kept).",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "purges": {
+     "minItems": 1,
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,32}$",
+        "title": "Id"
+       },
+       "channelId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Channel id"
+       },
+       "everyHours": {
+        "default": 24,
+        "title": "Every N hours",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 720
+       },
+       "olderThanHours": {
+        "default": 0,
+        "title": "Only messages older than N hours",
+        "description": "0 = all",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 335
+       },
+       "keepPinned": {
+        "default": true,
+        "title": "Keep pinned messages",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "channelId"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Purges"
+    }
+   },
+   "required": [
+    "purges"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "birthdays",
+  "name": "Birthdays",
+  "description": "/birthday set: on the day, a greeting, a role for 24 hours and a present in coins.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channelId": {
+     "type": "string",
+     "pattern": "^\\d{15,20}$",
+     "title": "Greeting channel id"
+    },
+    "message": {
+     "default": "🎂 Happy birthday, {{user.mention}}!",
+     "title": "Greeting",
+     "description": "{{user.mention}} is filled in",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "roleId": {
+     "title": "Birthday role id",
+     "description": "Given for the day",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "coins": {
+     "default": 0,
+     "title": "Coins as a present",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "at": {
+     "default": "09:00",
+     "title": "Time of the greeting (HH:MM)",
+     "type": "string",
+     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "timezone": {
+     "default": "UTC",
+     "title": "Time zone",
+     "description": "e.g. America/Lima",
+     "type": "string",
+     "maxLength": 64
+    }
+   },
+   "required": [
+    "channelId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "feeds",
+  "name": "Feeds",
+  "description": "Posts new RSS items, YouTube videos, Reddit and Bluesky posts and Twitch streams going live in a channel.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "feeds": {
+     "minItems": 1,
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,32}$",
+        "title": "Id"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "rss",
+         "youtube",
+         "reddit",
+         "bluesky",
+         "twitch"
+        ],
+        "title": "Kind"
+       },
+       "source": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "title": "Source",
+        "description": "rss: an https URL · youtube: a channel id (UC…) or its link · reddit: a subreddit (r/name) · bluesky: a handle (@name.bsky.social) · twitch: a login"
+       },
+       "channelId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Channel id"
+       },
+       "message": {
+        "title": "Message",
+        "description": "{{feed.title}} {{feed.link}} {{feed.author}}; twitch: {{stream.name}} {{stream.title}} {{stream.game}}",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+       }
+      },
+      "required": [
+       "id",
+       "kind",
+       "source",
+       "channelId"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Feeds"
+    },
+    "everyMinutes": {
+     "default": 10,
+     "title": "Check every N minutes",
+     "type": "integer",
+     "minimum": 5,
+     "maximum": 1440
+    }
+   },
+   "required": [
+    "feeds"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "games",
+  "name": "Mini-games",
+  "description": "Coin flip, dice, rock paper scissors (against the bot or a member), blackjack and slots, for fun or for coins.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "games": {
+     "default": [
+      "coinflip",
+      "dice",
+      "rps",
+      "blackjack",
+      "slots"
+     ],
+     "title": "Games on",
+     "description": "coinflip, dice, rps, blackjack, slots",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "coinflip",
+       "dice",
+       "rps",
+       "blackjack",
+       "slots"
+      ]
+     }
+    },
+    "betting": {
+     "default": true,
+     "title": "Members can bet coins",
+     "type": "boolean"
+    },
+    "minBet": {
+     "default": 10,
+     "title": "Smallest bet",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000000
+    },
+    "maxBet": {
+     "default": 10000,
+     "title": "Largest bet",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000000
+    },
+    "houseEdgePercent": {
+     "default": 2,
+     "title": "House edge (%)",
+     "description": "Taken from the winnings against the bot",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 50
+    },
+    "cooldownSeconds": {
+     "default": 5,
+     "title": "Cooldown per game (seconds)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3600
+    },
+    "challengeMinutes": {
+     "default": 5,
+     "title": "Minutes to answer an rps challenge",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    },
+    "symbol": {
+     "default": "🪙",
+     "title": "Coin symbol",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "housing",
+  "name": "Housing",
+  "description": "A home for each member: rooms unlocked with coins, furnished with furniture items from their inventory.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "rooms": {
+     "default": [
+      {
+       "name": "Living room",
+       "price": 0
+      },
+      {
+       "name": "Bedroom",
+       "price": 500
+      },
+      {
+       "name": "Garden",
+       "price": 1500
+      }
+     ],
+     "title": "Rooms",
+     "description": "Unlocked in this order",
+     "minItems": 1,
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40,
+        "title": "Name"
+       },
+       "price": {
+        "default": 0,
+        "title": "Price to unlock",
+        "description": "0 = every member has it",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "slotsPerRoom": {
+     "default": 6,
+     "title": "Slots per room",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 25
+    },
+    "symbol": {
+     "default": "🪙",
+     "title": "Coin symbol",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "items",
+  "name": "Items",
+  "description": "A store from the item catalog, inventories, consumables, role items, badges and backgrounds for the profile, gifts, selling and trades between members.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "allowTrades": {
+     "default": true,
+     "title": "Members can trade and gift",
+     "type": "boolean"
+    },
+    "allowSelling": {
+     "default": true,
+     "title": "Members can sell items back",
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "member-page",
+  "name": "Member page",
+  "description": "A web page for the server: rankings, the store and each member's own stats, with a Discord login.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "title": "Page title",
+     "description": "Default: the server's name",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "accent": {
+     "default": "#5865f2",
+     "title": "Accent colour",
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "showCoins": {
+     "default": true,
+     "title": "Show the coins ranking",
+     "type": "boolean"
+    },
+    "showLevels": {
+     "default": true,
+     "title": "Show the levels ranking",
+     "type": "boolean"
+    },
+    "showActivity": {
+     "default": true,
+     "title": "Show this week's most active",
+     "type": "boolean"
+    },
+    "showStore": {
+     "default": true,
+     "title": "Show the store",
+     "type": "boolean"
+    },
+    "allowBuying": {
+     "default": true,
+     "title": "Members can buy from the page",
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "moderation",
+  "name": "Moderation",
+  "description": "/warn /warnings /timeout /kick /ban /purge with numbered cases, a log channel, a DM to the member and automatic steps at N warnings.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "logChannelId": {
+     "title": "Log channel id",
+     "description": "Every action is posted there",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "dmMember": {
+     "default": true,
+     "title": "Tell the member by DM",
+     "type": "boolean"
+    },
+    "escalation": {
+     "default": [],
+     "title": "Automatic steps",
+     "description": "e.g. 3 warnings → 60 min timeout, 5 → kick",
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "warnings": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "title": "At this many warnings"
+       },
+       "action": {
+        "type": "string",
+        "enum": [
+         "timeout",
+         "kick",
+         "ban"
+        ],
+        "title": "Do"
+       },
+       "minutes": {
+        "title": "Timeout minutes",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 40320
+       }
+      },
+      "required": [
+       "warnings",
+       "action"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "automod",
+  "name": "AutoMod",
+  "description": "Sets up Discord's own AutoMod: banned words, invite links, other links, mention spam and spam. Discord blocks the messages; the bot reads no text.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "bannedWords": {
+     "default": [],
+     "title": "Banned words",
+     "description": "Whole words; *word* matches inside other words",
+     "maxItems": 1000,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     }
+    },
+    "blockInvites": {
+     "default": true,
+     "title": "Block invite links to other servers",
+     "type": "boolean"
+    },
+    "blockLinks": {
+     "default": false,
+     "title": "Block other links",
+     "type": "boolean"
+    },
+    "allowedSites": {
+     "default": [],
+     "title": "Sites allowed when links are blocked",
+     "description": "e.g. youtube.com, twitch.tv",
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     }
+    },
+    "mentionLimit": {
+     "default": 5,
+     "title": "Most mentions in one message",
+     "description": "0 = no limit",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 50
+    },
+    "blockSpam": {
+     "default": true,
+     "title": "Block suspected spam",
+     "type": "boolean"
+    },
+    "alertChannelId": {
+     "title": "Alert channel id",
+     "description": "Where Discord reports what it blocked",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "timeoutSeconds": {
+     "default": 0,
+     "title": "Timeout on a blocked message (seconds)",
+     "description": "0 = none",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 2419200
+    },
+    "exemptRoleIds": {
+     "default": [],
+     "title": "Exempt role ids",
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "exemptChannelIds": {
+     "default": [],
+     "title": "Exempt channel ids",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "blockMessage": {
+     "default": "This message was blocked by the server's rules.",
+     "title": "What the member reads",
+     "type": "string",
+     "maxLength": 150
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "logs",
+  "name": "Logs",
+  "description": "Posts joins, leaves, bans, edited and deleted messages in one channel.",
+  "intents": 518,
+  "events": [
+   "GUILD_MEMBER_ADD",
+   "GUILD_MEMBER_REMOVE",
+   "GUILD_BAN_ADD",
+   "MESSAGE_CREATE",
+   "MESSAGE_UPDATE",
+   "MESSAGE_DELETE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channelId": {
+     "type": "string",
+     "pattern": "^\\d{15,20}$",
+     "title": "Log channel id"
+    },
+    "joins": {
+     "default": true,
+     "title": "Joins",
+     "type": "boolean"
+    },
+    "leaves": {
+     "default": true,
+     "title": "Leaves",
+     "type": "boolean"
+    },
+    "bans": {
+     "default": true,
+     "title": "Bans",
+     "type": "boolean"
+    },
+    "edits": {
+     "default": true,
+     "title": "Edited messages",
+     "description": "The new text shows only with the Message Content intent",
+     "type": "boolean"
+    },
+    "deletes": {
+     "default": true,
+     "title": "Deleted messages",
+     "type": "boolean"
+    },
+    "ignoredChannelIds": {
+     "default": [],
+     "title": "Channels not logged",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "keepMessagesHours": {
+     "default": 0,
+     "title": "Keep message text (hours)",
+     "description": "So a deleted or edited message shows what it said. 0 = off. Needs the privileged Message Content intent; text is erased when it expires",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 168
+    }
+   },
+   "required": [
+    "channelId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "tickets",
+  "name": "Tickets",
+  "description": "A panel with 'Open a ticket': a private thread per member that the staff (Manage Threads) sees, closed with a button.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "Need help?",
+     "title": "Panel title",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 256
+    },
+    "description": {
+     "default": "Press the button to open a private ticket with the staff.",
+     "title": "Panel text",
+     "type": "string",
+     "maxLength": 2000
+    },
+    "buttonLabel": {
+     "default": "Open a ticket",
+     "title": "Button label",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "welcome": {
+     "default": "Hi {{user.mention}}, tell us what you need. The staff will answer here.",
+     "title": "First message in the ticket",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "maxOpen": {
+     "default": 1,
+     "title": "Open tickets per member",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 5
+    },
+    "logChannelId": {
+     "title": "Log channel id",
+     "description": "Opened and closed tickets are noted there",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "transcriptChannelId": {
+     "title": "Transcript channel id",
+     "description": "On close, the conversation as a .txt file; empty = none",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "transcriptDm": {
+     "default": false,
+     "title": "Send the transcript to the member by DM",
+     "type": "boolean"
+    },
+    "transcriptMaxMessages": {
+     "default": 1000,
+     "title": "Messages in a transcript at most",
+     "description": "The newest are kept",
+     "type": "integer",
+     "minimum": 50,
+     "maximum": 5000
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": [
+   "ticket"
+  ]
+ },
+ {
+  "id": "pets",
+  "name": "Pets",
+  "description": "A pet for each member (Tatsugotchi): adopt, feed, play, walk; its bars fall with time and it levels up.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "species": {
+     "default": [
+      {
+       "id": "cat",
+       "name": "Cat",
+       "emoji": "🐱"
+      },
+      {
+       "id": "dog",
+       "name": "Dog",
+       "emoji": "🐶"
+      },
+      {
+       "id": "bunny",
+       "name": "Bunny",
+       "emoji": "🐰"
+      },
+      {
+       "id": "dragon",
+       "name": "Dragon",
+       "emoji": "🐉"
+      }
+     ],
+     "title": "Species",
+     "minItems": 1,
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,32}$",
+        "title": "Id",
+        "description": "Lowercase, e.g. cat"
+       },
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40,
+        "title": "Name"
+       },
+       "emoji": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "title": "Emoji"
+       },
+       "imageUrl": {
+        "title": "Image URL",
+        "description": "https; shown in the status embed",
+        "type": "string",
+        "maxLength": 500,
+        "pattern": "^https:\\/\\/\\S+$"
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "emoji"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "adoptCost": {
+     "default": 0,
+     "title": "Adoption cost (coins)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000000
+    },
+    "feedCost": {
+     "default": 5,
+     "title": "Feeding cost (coins)",
+     "description": "When the member has no food item",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "foodItem": {
+     "title": "Food item id",
+     "description": "A catalog item used up to feed, before coins",
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "feedCooldownMinutes": {
+     "default": 30,
+     "title": "Feed cooldown (minutes)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 10080
+    },
+    "playCooldownMinutes": {
+     "default": 30,
+     "title": "Play cooldown (minutes)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 10080
+    },
+    "walkCooldownMinutes": {
+     "default": 60,
+     "title": "Walk cooldown (minutes)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 10080
+    },
+    "hungerPerHour": {
+     "default": 4,
+     "title": "Fullness lost per hour",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "happinessPerHour": {
+     "default": 3,
+     "title": "Happiness lost per hour",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "energyPerHour": {
+     "default": 2,
+     "title": "Energy lost per hour",
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "xpPerAction": {
+     "default": 10,
+     "title": "Pet XP per action",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 10000
+    },
+    "levelUpCoins": {
+     "default": 0,
+     "title": "Coins per new pet level",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "symbol": {
+     "default": "🪙",
+     "title": "Coin symbol",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "profile",
+  "name": "Profile",
+  "description": "A profile card that follows members across every server of this bot: bio, colour, badges, global level, credits and reputation; /rep and a global daily.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "creditsName": {
+     "default": "credits",
+     "title": "Name of the global currency",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "dailyCredits": {
+     "default": 200,
+     "title": "Global daily",
+     "description": "Credits /credits daily gives; 0 switches it off",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "streakBonus": {
+     "default": 20,
+     "title": "Streak bonus per day",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "streakMax": {
+     "default": 7,
+     "title": "Longest streak counted (days)",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 365
+    },
+    "repHours": {
+     "default": 24,
+     "title": "Hours between two /rep",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 168
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "economy",
+  "name": "Economy",
+  "description": "Coins with /daily (streaks), /work, /pay, a /shop that sells items and roles, /inventory and a /leaderboard.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "currencyName": {
+     "default": "coins",
+     "title": "Currency name",
+     "description": "What members read: coins, gems, tickets…",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "symbol": {
+     "default": "🪙",
+     "title": "Symbol",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "dailyAmount": {
+     "default": 100,
+     "title": "Daily amount",
+     "description": "What /daily gives; 0 switches /daily off",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "streakBonus": {
+     "default": 10,
+     "title": "Streak bonus",
+     "description": "Extra per day in a row",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "streakMax": {
+     "default": 7,
+     "title": "Longest streak counted (days)",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 365
+    },
+    "workMin": {
+     "default": 10,
+     "title": "Work: least",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "workMax": {
+     "default": 50,
+     "title": "Work: most",
+     "description": "0 switches /work off",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "workCooldownMinutes": {
+     "default": 60,
+     "title": "Work cooldown (minutes)",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10080
+    },
+    "workMessages": {
+     "default": [
+      "You streamed for a while and earned {{amount}}.",
+      "You coached a newcomer: +{{amount}}.",
+      "You won a casual bracket: +{{amount}}."
+     ],
+     "title": "Work messages",
+     "description": "{{amount}} is what they earned",
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "transfers": {
+     "default": true,
+     "title": "Members can /pay each other",
+     "type": "boolean"
+    },
+    "shop": {
+     "default": [],
+     "title": "Shop",
+     "description": "What /shop sells",
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,64}$",
+        "title": "Item id",
+        "description": "Lowercase, e.g. vip-pass; what inventories count"
+       },
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "title": "Name"
+       },
+       "price": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000,
+        "title": "Price"
+       },
+       "description": {
+        "title": "Description",
+        "type": "string",
+        "maxLength": 100
+       },
+       "emoji": {
+        "title": "Emoji",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "roleId": {
+        "title": "Role it gives",
+        "description": "Optional; the bot's role must be above it",
+        "type": "string",
+        "pattern": "^\\d{15,20}$"
+       },
+       "stock": {
+        "title": "Stock",
+        "description": "How many can be sold; empty = unlimited",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000
+       },
+       "oncePerMember": {
+        "default": false,
+        "title": "One per member",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "price"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "cardAccent": {
+     "title": "Card accent colour",
+     "description": "#rrggbb: the bar, the highlights",
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "cardBackground": {
+     "title": "Card background colour",
+     "description": "#rrggbb",
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "leveling",
+  "name": "Levels",
+  "description": "XP for chatting, level-up messages, role rewards per level, coins per level and multipliers; /rank and /levels. Never reads message text.",
+  "intents": 640,
+  "events": [
+   "MESSAGE_CREATE",
+   "VOICE_STATE_UPDATE",
+   "GUILD_MEMBER_REMOVE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "xpPerMessage": {
+     "default": 10,
+     "title": "XP per message",
+     "description": "Or the least, with a most",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "xpPerMessageMax": {
+     "title": "XP per message: most",
+     "description": "Random between the two",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "cooldownSeconds": {
+     "default": 60,
+     "title": "Cooldown (seconds)",
+     "description": "Between two messages that give XP",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3600
+    },
+    "announceChannelId": {
+     "title": "Announce channel id",
+     "description": "Where to announce a new level; empty = where they wrote",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "announce": {
+     "default": true,
+     "title": "Announce new levels",
+     "type": "boolean"
+    },
+    "levelUpMessage": {
+     "default": "{{user.mention}} reached **level {{level}}**! 🎉",
+     "title": "Level-up message",
+     "description": "{{user.mention}}, {{level}}, {{reward}}",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 500
+    },
+    "rewards": {
+     "default": [],
+     "title": "Role rewards",
+     "description": "A role at a level",
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "title": "Level"
+       },
+       "roleId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Role id"
+       }
+      },
+      "required": [
+       "level",
+       "roleId"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "keepOldRewards": {
+     "default": true,
+     "title": "Keep lower reward roles",
+     "description": "Off: only the highest reached",
+     "type": "boolean"
+    },
+    "coinsPerLevel": {
+     "default": 0,
+     "title": "Coins per level up",
+     "description": "Paid into the Economy module's coins",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "multipliers": {
+     "default": [],
+     "title": "XP multipliers",
+     "description": "Boosters, patrons: the highest applies",
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "roleId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Role id"
+       },
+       "multiplier": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10,
+        "title": "Multiplier",
+        "description": "2 = double XP; 0 = none"
+       }
+      },
+      "required": [
+       "roleId",
+       "multiplier"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "ignoredChannelIds": {
+     "default": [],
+     "title": "Channels with no XP",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "voiceXpPerMinute": {
+     "default": 0,
+     "title": "XP per minute in voice",
+     "description": "0 = none; unmuted, and not alone (see below)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "voiceAlone": {
+     "default": false,
+     "title": "Voice XP when alone in the channel",
+     "type": "boolean"
+    },
+    "globalXp": {
+     "default": true,
+     "title": "Also give global XP",
+     "description": "The profile's global level, the same in every server",
+     "type": "boolean"
+    },
+    "resetOnLeave": {
+     "default": false,
+     "title": "Reset a member's XP when they leave",
+     "description": "Needs the Server Members intent",
+     "type": "boolean"
+    },
+    "cardAccent": {
+     "title": "Card accent colour",
+     "description": "#rrggbb: the bar, the highlights",
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "cardBackground": {
+     "title": "Card background colour",
+     "description": "#rrggbb",
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "giveaways",
+  "name": "Giveaways",
+  "description": "/giveaway start|end|reroll: an Enter button with a live count, a timer, fair random winners, a role requirement and coins for the winners.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "emoji": {
+     "default": "🎉",
+     "title": "Emoji",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "color": {
+     "default": 15418782,
+     "title": "Color",
+     "description": "As a number (0xEB459E = 15418782)",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 16777215
+    },
+    "hostRoleIds": {
+     "default": [],
+     "title": "Host role ids",
+     "description": "Who may start giveaways besides the staff (Manage Server)",
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "role-menus",
+  "name": "Role menus",
+  "description": "Panels of buttons or a select that give and take roles: pronouns, games, regions, pings. The bot's role must be above them.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "menus": {
+     "minItems": 1,
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]{1,20}$",
+        "title": "Menu id"
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "title": "Title"
+       },
+       "description": {
+        "title": "Description",
+        "type": "string",
+        "maxLength": 2000
+       },
+       "style": {
+        "default": "buttons",
+        "title": "Style",
+        "type": "string",
+        "enum": [
+         "buttons",
+         "select"
+        ]
+       },
+       "mode": {
+        "default": "toggle",
+        "title": "Mode",
+        "description": "toggle: any number; one: picking one removes the others",
+        "type": "string",
+        "enum": [
+         "toggle",
+         "one"
+        ]
+       },
+       "requiredRoleId": {
+        "title": "Required role id",
+        "description": "Only members with it may use the menu",
+        "type": "string",
+        "pattern": "^\\d{15,20}$"
+       },
+       "roles": {
+        "minItems": 1,
+        "maxItems": 25,
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "roleId": {
+           "type": "string",
+           "pattern": "^\\d{15,20}$",
+           "title": "Role id"
+          },
+          "label": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 80,
+           "title": "Label"
+          },
+          "emoji": {
+           "title": "Emoji",
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64
+          },
+          "description": {
+           "title": "Description",
+           "type": "string",
+           "maxLength": 100
+          }
+         },
+         "required": [
+          "roleId",
+          "label"
+         ],
+         "additionalProperties": false
+        },
+        "title": "Roles"
+       }
+      },
+      "required": [
+       "id",
+       "title",
+       "roles"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Menus",
+     "description": "Each is a panel: post it in a channel from Servers → Panels"
+    }
+   },
+   "required": [
+    "menus"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "reminders",
+  "name": "Reminders",
+  "description": "/remind: the bot reminds you by DM (or in the channel) after a while.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "maxPerMember": {
+     "default": 10,
+     "title": "Pending reminders per member",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 50
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "scheduled-messages",
+  "name": "Scheduled messages",
+  "description": "Posts messages on a schedule: every N minutes, or at a time of day on some weekdays, in your time zone.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "messages": {
+     "minItems": 1,
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,32}$",
+        "title": "Id"
+       },
+       "channelId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Channel id"
+       },
+       "content": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000,
+        "title": "Message",
+        "description": "{{now.unix|time:D}} and the other placeholders work"
+       },
+       "everyMinutes": {
+        "title": "Every N minutes",
+        "description": "Or a time of day below",
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 43200
+       },
+       "at": {
+        "title": "Time of day (HH:MM)",
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "days": {
+        "title": "Days",
+        "description": "mon … sun; empty = every day",
+        "maxItems": 7,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+         ]
+        }
+       },
+       "timezone": {
+        "default": "UTC",
+        "title": "Time zone",
+        "description": "e.g. America/Lima",
+        "type": "string",
+        "maxLength": 64
+       }
+      },
+      "required": [
+       "id",
+       "channelId",
+       "content"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Messages"
+    }
+   },
+   "required": [
+    "messages"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "suggestions",
+  "name": "Suggestions",
+  "description": "/suggest posts a card in a channel with 👍 and 👎, and a thread to discuss it.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channelId": {
+     "type": "string",
+     "pattern": "^\\d{15,20}$",
+     "title": "Channel id",
+     "description": "Where suggestions go"
+    },
+    "thread": {
+     "default": true,
+     "title": "Open a thread on each",
+     "type": "boolean"
+    },
+    "upEmoji": {
+     "default": "👍",
+     "title": "Up emoji",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "downEmoji": {
+     "default": "👎",
+     "title": "Down emoji",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    }
+   },
+   "required": [
+    "channelId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "polls",
+  "name": "Polls",
+  "description": "/poll posts one of Discord's own polls (votes, timer and results are Discord's).",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "security",
+  "name": "Security",
+  "description": "Anti-nuke from the live audit log, a join gate, raid mode, captcha verification and /lockdown.",
+  "intents": 6,
+  "events": [
+   "GUILD_AUDIT_LOG_ENTRY_CREATE",
+   "GUILD_MEMBER_ADD"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "alertChannelId": {
+     "title": "Alert channel id",
+     "description": "Where every action is reported",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "trustedUserIds": {
+     "default": [],
+     "title": "Trusted member ids",
+     "description": "Never acted on",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "trustedRoleIds": {
+     "default": [],
+     "title": "Trusted role ids",
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "quarantineRoleId": {
+     "title": "Quarantine role id",
+     "description": "A role that can see nothing; given to who is caught",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "antiNuke": {
+     "default": true,
+     "title": "Anti-nuke",
+     "type": "boolean"
+    },
+    "windowSeconds": {
+     "default": 60,
+     "title": "Anti-nuke window (seconds)",
+     "type": "integer",
+     "minimum": 10,
+     "maximum": 3600
+    },
+    "punishment": {
+     "default": "strip",
+     "title": "Punishment",
+     "description": "strip: take their roles (and quarantine)",
+     "type": "string",
+     "enum": [
+      "strip",
+      "kick",
+      "ban"
+     ]
+    },
+    "limitChannelDelete": {
+     "default": 3,
+     "title": "Channel deletions per window",
+     "description": "0 = not counted",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "limitRoleDelete": {
+     "default": 3,
+     "title": "Role deletions per window",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "limitBan": {
+     "default": 5,
+     "title": "Bans per window",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "limitKick": {
+     "default": 5,
+     "title": "Kicks per window",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "limitWebhookCreate": {
+     "default": 3,
+     "title": "Webhooks created per window",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "limitChannelCreate": {
+     "default": 8,
+     "title": "Channels created per window",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "limitRoleCreate": {
+     "default": 8,
+     "title": "Roles created per window",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "removeUntrustedBots": {
+     "default": true,
+     "title": "Remove bots added by untrusted members",
+     "type": "boolean"
+    },
+    "minAccountDays": {
+     "default": 0,
+     "title": "Join gate: least account age (days)",
+     "description": "0 = no check",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 365
+    },
+    "requireAvatar": {
+     "default": false,
+     "title": "Join gate: refuse accounts without an avatar",
+     "type": "boolean"
+    },
+    "blockedNames": {
+     "default": [],
+     "title": "Join gate: words not allowed in names",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 40
+     }
+    },
+    "gateAction": {
+     "default": "kick",
+     "title": "Join gate action",
+     "type": "string",
+     "enum": [
+      "kick",
+      "ban",
+      "quarantine"
+     ]
+    },
+    "raidJoinsPerMinute": {
+     "default": 0,
+     "title": "Raid: joins per minute that start raid mode",
+     "description": "0 = off",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000
+    },
+    "raidMinutes": {
+     "default": 15,
+     "title": "Raid mode lasts (minutes)",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1440
+    },
+    "verifiedRoleId": {
+     "title": "Verified role id",
+     "description": "What the captcha gives",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": [
+   "verify"
+  ]
+ },
+ {
+  "id": "starboard",
+  "name": "Starboard",
+  "description": "Messages that reach N reactions of an emoji are reposted to a starboard channel, with a live count.",
+  "intents": 1024,
+  "events": [
+   "MESSAGE_REACTION_ADD",
+   "MESSAGE_REACTION_REMOVE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channelId": {
+     "type": "string",
+     "pattern": "^\\d{15,20}$",
+     "title": "Starboard channel id"
+    },
+    "emoji": {
+     "default": "⭐",
+     "title": "Emoji",
+     "description": "A unicode emoji, or name:id for a custom one",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "threshold": {
+     "default": 3,
+     "title": "Reactions needed",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100
+    },
+    "selfStar": {
+     "default": false,
+     "title": "Count the author's own reaction",
+     "type": "boolean"
+    },
+    "ignoredChannels": {
+     "default": [],
+     "title": "Never star messages from these channels",
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "allowNsfw": {
+     "default": false,
+     "title": "Star messages from age-restricted channels",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "channelId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "stats",
+  "name": "Activity stats",
+  "description": "Counts messages and voice minutes per day: /stats, /top by day, week, month or all time, and a weekly ranking with prizes and a champion role.",
+  "intents": 640,
+  "events": [
+   "MESSAGE_CREATE",
+   "VOICE_STATE_UPDATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "weeklyChannelId": {
+     "title": "Weekly post channel id",
+     "description": "Empty = no weekly post",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "weeklyDay": {
+     "default": "mon",
+     "title": "Weekly post day",
+     "type": "string",
+     "enum": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+     ]
+    },
+    "weeklyAt": {
+     "default": "12:00",
+     "title": "Weekly post time (HH:MM)",
+     "type": "string",
+     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "timezone": {
+     "default": "UTC",
+     "title": "Time zone",
+     "description": "e.g. America/Lima",
+     "type": "string",
+     "maxLength": 64
+    },
+    "weeklyMetric": {
+     "default": "messages",
+     "title": "Weekly ranking by",
+     "type": "string",
+     "enum": [
+      "messages",
+      "voice"
+     ]
+    },
+    "prizes": {
+     "default": [],
+     "title": "Weekly coins by place",
+     "description": "e.g. 500, 250, 100 for the first three",
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+     }
+    },
+    "championRoleId": {
+     "title": "Weekly champion role id",
+     "description": "Moves to the week's first place",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "tags",
+  "name": "Tags",
+  "description": "/tag <name> posts a saved text; the staff create, edit and delete them, everyone lists them.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "staffPermission": {
+     "default": "manage_messages",
+     "title": "Staff permission",
+     "description": "Members with it are staff",
+     "type": "string",
+     "enum": [
+      "administrator",
+      "manage_channels",
+      "manage_guild",
+      "manage_messages",
+      "manage_nicknames",
+      "manage_roles",
+      "manage_events",
+      "manage_threads",
+      "kick_members",
+      "ban_members",
+      "moderate_members"
+     ]
+    },
+    "staffRoles": {
+     "default": [],
+     "title": "Staff roles",
+     "description": "Members with one of these are staff too",
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    },
+    "maxTags": {
+     "default": 200,
+     "title": "Most tags in the server",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 500
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "embeds",
+  "name": "Embed builder",
+  "description": "/embed post opens a form and posts an embed; /embed edit changes one the bot posted. Staff only.",
+  "intents": 0,
+  "events": [],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "staffPermission": {
+     "default": "manage_messages",
+     "title": "Staff permission",
+     "description": "Members with it are staff",
+     "type": "string",
+     "enum": [
+      "administrator",
+      "manage_channels",
+      "manage_guild",
+      "manage_messages",
+      "manage_nicknames",
+      "manage_roles",
+      "manage_events",
+      "manage_threads",
+      "kick_members",
+      "ban_members",
+      "moderate_members"
+     ]
+    },
+    "staffRoles": {
+     "default": [],
+     "title": "Staff roles",
+     "description": "Members with one of these are staff too",
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "autoresponder",
+  "name": "Autoresponder",
+  "description": "Answers messages that match a trigger with text or a reaction (exact, contains, starts with, a word; * for anything).",
+  "intents": 33280,
+  "events": [
+   "MESSAGE_CREATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "rules": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]{1,32}$",
+        "title": "Id"
+       },
+       "trigger": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "title": "Trigger",
+        "description": "What to look for; * stands for anything (good * morning)"
+       },
+       "match": {
+        "default": "word",
+        "title": "Match",
+        "description": "exact message, contains, starts with, or a whole word",
+        "type": "string",
+        "enum": [
+         "exact",
+         "contains",
+         "starts_with",
+         "word"
+        ]
+       },
+       "response": {
+        "title": "Response",
+        "description": "{{user.mention}} {{user.name}} {{channel.mention}} are filled in",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+       },
+       "reaction": {
+        "title": "Reaction",
+        "description": "A unicode emoji, or name:id for a custom one",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "channels": {
+        "default": [],
+        "title": "Only in these channels",
+        "description": "Empty = every channel",
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^\\d{15,20}$"
+        }
+       },
+       "ignoredChannels": {
+        "default": [],
+        "title": "Never in these channels",
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^\\d{15,20}$"
+        }
+       },
+       "roles": {
+        "default": [],
+        "title": "Only for these roles",
+        "description": "Empty = everyone",
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^\\d{15,20}$"
+        }
+       },
+       "ignoredRoles": {
+        "default": [],
+        "title": "Never for these roles",
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^\\d{15,20}$"
+        }
+       },
+       "cooldownSeconds": {
+        "default": 10,
+        "title": "Cooldown in seconds",
+        "description": "Per rule and channel",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400
+       },
+       "deleteTrigger": {
+        "default": false,
+        "title": "Delete the message that triggered it",
+        "description": "Needs Manage Messages",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "trigger"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Rules",
+     "description": "The first rule that matches answers"
+    }
+   },
+   "required": [
+    "rules"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "afk",
+  "name": "AFK",
+  "description": "/afk [reason]: whoever mentions you is told you are away and since when; your next message ends it.",
+  "intents": 512,
+  "events": [
+   "MESSAGE_CREATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "welcomeBack": {
+     "default": true,
+     "title": "Say welcome back",
+     "description": "When an AFK member writes again",
+     "type": "boolean"
+    },
+    "nicknamePrefix": {
+     "default": false,
+     "title": "Add [AFK] to the nickname",
+     "description": "Needs Manage Nicknames; never works on the server's owner",
+     "type": "boolean"
+    },
+    "tellCooldownSeconds": {
+     "default": 60,
+     "title": "Seconds between two notices",
+     "description": "For the same AFK member in the same channel",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3600
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "highlights",
+  "name": "Highlights",
+  "description": "/highlight add: a DM when a word you follow is said in a channel you can see (up to 10 words).",
+  "intents": 33280,
+  "events": [
+   "MESSAGE_CREATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "cooldownMinutes": {
+     "default": 5,
+     "title": "Minutes between two DMs",
+     "description": "Per member",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1440
+    },
+    "ignoredChannels": {
+     "default": [],
+     "title": "Never in these channels",
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "temp-voice",
+  "name": "Temporary voice",
+  "description": "Join a hub voice channel and get a room of your own, deleted when it empties; /voice renames, limits and locks it.",
+  "intents": 128,
+  "events": [
+   "VOICE_STATE_UPDATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "hubChannelId": {
+     "type": "string",
+     "pattern": "^\\d{15,20}$",
+     "title": "Hub voice channel id",
+     "description": "Joining it creates a room"
+    },
+    "categoryId": {
+     "title": "Category id",
+     "description": "Where rooms are made; empty = the hub's own",
+     "type": "string",
+     "pattern": "^\\d{15,20}$"
+    },
+    "nameTemplate": {
+     "default": "{{user.name}}'s room",
+     "title": "Room name",
+     "description": "{{user.name}} is filled in",
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "userLimit": {
+     "default": 0,
+     "title": "Member limit",
+     "description": "0 = no limit",
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 99
+    }
+   },
+   "required": [
+    "hubChannelId"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "characters",
+  "name": "Characters",
+  "description": "Members speak as characters with their own name and avatar (like Tupperbox): brackets such as k:text, the same characters in every server.",
+  "intents": 33280,
+  "events": [
+   "MESSAGE_CREATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "ignoredChannelIds": {
+     "default": [],
+     "title": "Channels where characters are off",
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^\\d{15,20}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "panels": []
+ },
+ {
+  "id": "sticky",
+  "name": "Sticky messages",
+  "description": "Keeps a message at the bottom of a channel: posted again after others write, the old copy deleted.",
+  "intents": 512,
+  "events": [
+   "MESSAGE_CREATE"
+  ],
+  "configSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "messages": {
+     "minItems": 1,
+     "maxItems": 25,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "channelId": {
+        "type": "string",
+        "pattern": "^\\d{15,20}$",
+        "title": "Channel id"
+       },
+       "content": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000,
+        "title": "Message"
+       }
+      },
+      "required": [
+       "channelId",
+       "content"
+      ],
+      "additionalProperties": false
+     },
+     "title": "Sticky messages"
+    },
+    "everySeconds": {
+     "default": 15,
+     "title": "Repost at most every N seconds",
+     "type": "integer",
+     "minimum": 5,
+     "maximum": 3600
+    }
+   },
+   "required": [
+    "messages"
+   ],
+   "additionalProperties": false
+  },
+  "panels": []
+ }
+]

@@ -1,0 +1,6 @@
+# The studio is its own pnpm project: it is not one of the kons (`kons/*` in the repo's workspace),
+# installs nothing into them and is built into its own image (Dockerfile).
+packages: []
+onlyBuiltDependencies:
+  - tallao
+  - esbuild

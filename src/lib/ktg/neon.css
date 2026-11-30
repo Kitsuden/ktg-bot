@@ -1,0 +1,338 @@
+/*
+ * KTG Bot — KTG's own colours, after dark. On tallao's tokens (RGB channels: tallao composes alpha
+ * with them). Taken from KTG's logo and banner:
+ *
+ *   Night   #101121  the room (the banner's #141923)     Violet #9045E4  the logo's top left
+ *   Hull    #16182C  panels                              Blue   #6189E8  the logo's middle
+ *   Deck    #1E213C  raised parts                        Cyan   #3DC1EA  the logo's bottom right
+ *   Seam    #2E3056  edges                               Teal   #124446  the banner's lower glow
+ *
+ * The brand gradient (violet → blue → cyan) is KTG's signature: the mark, the wordmark, the rule
+ * under the top bar with its notch, and nothing else. In the interface each colour keeps one job:
+ * cyan for what is on, selected or running; violet for what the AI wrote and the brand's own
+ * voice; yellow for what needs a look; mint for healthy. The banner's parallel lines become a faint
+ * hatch behind page titles. Faces follow Kitsuden's fonts.md for panels opened to users: Inter
+ * Tight for headings and readouts, Inter for text, JetBrains Mono for ids, tokens and code.
+ */
+
+:root {
+  --ta-font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --ta-font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --k-font-display: "Inter Tight Variable", "Inter Tight", "Inter Variable", system-ui, sans-serif;
+  --ta-radius-sm: 0.25rem;
+  --ta-radius: 0.375rem;
+  --ta-radius-lg: 0.5rem;
+
+  /* The cut corner of panels and primary actions. */
+  --k-cut: 0.875rem;
+  --k-cut-sm: 0.5rem;
+
+  --k-top: 3.75rem;
+  --k-nav: 15.5rem;
+
+  /* The command editor's own layout (KTG Studio). */
+  --st-rail: 16rem;
+  --st-side: 24rem;
+  --st-bar: 3.5rem;
+}
+
+:root,
+:root[data-tallao-theme="dark"] {
+  --ta-bg: 16 17 33;
+  --ta-surface: 22 24 44;
+  --ta-elevated: 30 33 60;
+  --ta-border: 46 48 86;
+  --ta-muted: 66 70 118;
+  --ta-subtle: 112 118 168;
+  --ta-text: 236 238 255;
+  --ta-text-dim: 158 164 206;
+  --ta-backdrop: 6 6 16;
+
+  --ta-accent: 61 193 234;
+  --ta-accent-hover: 128 216 242;
+  --ta-accent-dim: 38 136 172;
+  --ta-on-accent: 4 18 28;
+  --ta-accent-fill: #3dc1ea;
+  --ta-accent-fill-hover: #80d8f2;
+  /* The logo's violet, lifted a step so small text on the night reads (4.5:1). */
+  --ta-accent-2: 166 112 242;
+  --ta-accent-2-dim: 144 69 228;
+  /* White on the logo's violet reads 5:1; the near-black it had read 3.9:1. */
+  --ta-on-accent-2: 255 255 255;
+  --ta-warning: 242 208 75;
+  --ta-danger: 240 82 122;
+  --ta-success: 61 219 180;
+
+  --ta-series-1: 61 193 234;
+  --ta-series-2: 166 112 242;
+  --ta-series-3: 61 219 180;
+  --ta-series-4: 242 208 75;
+  --ta-series-5: 97 137 232;
+  --ta-series-6: 255 140 66;
+  --ta-series-7: 240 82 122;
+  --ta-series-8: 204 166 255;
+
+  /* The brand as named colours (RGB channels) and its gradient. */
+  --k-violet: 144 69 228;
+  --k-blue: 97 137 232;
+  --k-cyan: 61 193 234;
+  --k-brand: linear-gradient(135deg, #9045e4 0%, #6189e8 50%, #3dc1ea 100%);
+  --k-rule: linear-gradient(90deg, #7720e4 0%, #4e7bed 50%, #3fbae4 100%);
+
+  /* The banner's night: indigo light from the top, a teal glow from below. */
+  --k-haze: radial-gradient(70rem 34rem at 12% -18%, rgb(110 64 200 / 0.2), transparent 62%),
+    radial-gradient(64rem 30rem at 88% 118%, rgb(18 120 116 / 0.24), transparent 62%);
+  --k-hatch: 97 137 232 / 0.22;
+  --k-grid: 158 164 206 / 0.045;
+  --k-glow: 0 0 0 1px rgb(61 193 234 / 0.65), 0 0 22px -2px rgb(61 193 234 / 0.45);
+  --k-glow-hot: 0 0 0 1px rgb(166 112 242 / 0.7), 0 0 22px -2px rgb(144 69 228 / 0.5);
+  --k-text-glow: 0 0 12px rgb(61 193 234 / 0.5);
+
+  --st-grid: 158 164 206 / 0.07;
+  --st-glow: var(--k-glow);
+  --st-discord-bg: 30 31 34;
+  --st-discord-embed: 43 45 49;
+  --st-discord-text: 219 222 225;
+  --st-discord-blurple: 88 101 242;
+}
+
+:root[data-tallao-theme="light"] {
+  --ta-bg: 243 243 251;
+  --ta-surface: 255 255 255;
+  --ta-elevated: 234 234 248;
+  --ta-border: 210 210 234;
+  --ta-muted: 184 184 214;
+  --ta-subtle: 100 102 142;
+  --ta-text: 16 17 33;
+  --ta-text-dim: 74 76 112;
+  --ta-backdrop: 16 17 33;
+
+  /* The brand's colours darkened until white text on them, and they on white, read. */
+  --ta-accent: 10 118 168;
+  --ta-accent-hover: 6 96 140;
+  --ta-accent-dim: 10 118 168;
+  --ta-on-accent: 255 255 255;
+  --ta-accent-fill: #0a76a8;
+  --ta-accent-fill-hover: #06608c;
+  --ta-accent-2: 112 44 210;
+  --ta-accent-2-dim: 112 44 210;
+  --ta-on-accent-2: 255 255 255;
+  --ta-warning: 138 104 0;
+  --ta-danger: 184 30 76;
+  --ta-success: 0 122 98;
+
+  --k-violet: 112 44 210;
+  --k-blue: 64 104 214;
+  --k-cyan: 10 118 168;
+  --k-brand: linear-gradient(135deg, #9045e4 0%, #6189e8 50%, #3dc1ea 100%);
+  --k-rule: linear-gradient(90deg, #7720e4 0%, #4e7bed 50%, #3fbae4 100%);
+
+  --k-haze: radial-gradient(70rem 34rem at 12% -18%, rgb(144 69 228 / 0.08), transparent 62%),
+    radial-gradient(64rem 30rem at 88% 118%, rgb(18 120 116 / 0.08), transparent 62%);
+  --k-hatch: 97 137 232 / 0.18;
+  --k-grid: 74 76 112 / 0.06;
+  --k-glow: 0 0 0 1px rgb(10 118 168 / 0.7), 0 6px 20px -8px rgb(10 118 168 / 0.5);
+  --k-glow-hot: 0 0 0 1px rgb(112 44 210 / 0.7), 0 6px 20px -8px rgb(112 44 210 / 0.45);
+  --k-text-glow: none;
+
+  --st-grid: 70 77 110 / 0.1;
+  --st-glow: var(--k-glow);
+  --st-discord-bg: 255 255 255;
+  --st-discord-embed: 242 243 245;
+  --st-discord-text: 49 51 56;
+  --st-discord-blurple: 88 101 242;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--ta-font-sans);
+  color: rgb(var(--ta-text));
+  background: var(--k-haze), rgb(var(--ta-bg));
+  background-attachment: fixed;
+  /* Inter: single-storey a, and I, l and 1 told apart. */
+  font-feature-settings: "cv11", "ss02";
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--k-font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+code,
+.st-code,
+.k-mono {
+  font-family: var(--ta-font-mono);
+  font-size: 0.92em;
+  font-variant-ligatures: none;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--ta-accent));
+  outline-offset: 2px;
+}
+
+.st-visually-hidden,
+.k-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * The cut-corner panel: top right and bottom left are cut at 45°, and a 1px line redraws the edge
+ * the cut took away. `--k-edge` is the border colour (channels).
+ */
+.k-cut {
+  --k-edge: var(--ta-border);
+  --c: var(--k-cut);
+  position: relative;
+  background: rgb(var(--ta-surface));
+  border: 1px solid rgb(var(--k-edge));
+  clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)));
+}
+.k-cut::before,
+.k-cut::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--c) * 1.4142);
+  height: 2px;
+  background: rgb(var(--k-edge));
+  transform-origin: 0 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+/* Offsets: the pseudo-elements sit on the padding box, the clip on the border box. */
+.k-cut::before {
+  top: -1px;
+  left: calc(100% - var(--c) + 1px);
+}
+.k-cut::after {
+  top: calc(100% - var(--c) - 1px);
+  left: -1px;
+}
+.k-cut-sm {
+  --c: var(--k-cut-sm);
+}
+
+/* A small technical readout: a figure in the display face with its label under it. */
+.k-readout {
+  font-family: var(--k-font-display);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* The page title of a section, with its one line of lead. */
+.k-page-head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+/* The banner's parallel lines: a faint hatch behind the right of a title, fading in. */
+.k-hatch {
+  position: relative;
+  isolation: isolate;
+}
+.k-page-head::after,
+.k-hatch::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -1rem;
+  right: 0;
+  bottom: -0.75rem;
+  width: min(34rem, 55%);
+  background: repeating-linear-gradient(-58deg, transparent 0 20px, rgb(var(--k-hatch)) 20px 21.5px);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 70%);
+  mask: linear-gradient(90deg, transparent, #000 70%);
+  pointer-events: none;
+}
+
+/* The banner's rule under the top bar: the brand gradient with its notch in the middle. */
+.ktg.ta-shell .ta-shell-top {
+  position: relative;
+  border-bottom-color: transparent;
+}
+.ktg.ta-shell .ta-shell-top::after,
+.ktg.ta-shell .ta-shell-top::before {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  pointer-events: none;
+}
+.ktg.ta-shell .ta-shell-top::after {
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--k-rule);
+  -webkit-mask: linear-gradient(90deg, #000 calc(50% - 8px), transparent calc(50% - 8px) calc(50% + 8px), #000 calc(50% + 8px));
+  mask: linear-gradient(90deg, #000 calc(50% - 8px), transparent calc(50% - 8px) calc(50% + 8px), #000 calc(50% + 8px));
+}
+.ktg.ta-shell .ta-shell-top::before {
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 9px;
+  background: #4e7bed;
+  clip-path: polygon(0 100%, 50% 0, 100% 100%, calc(100% - 3px) 100%, 50% 3.4px, 3px 100%);
+}
+.k-page-head h1 {
+  font-size: clamp(1.625rem, 2.4vw, 2.125rem);
+  line-height: 1.1;
+}
+.k-page-head p {
+  max-width: 62ch;
+  margin: 0.5rem 0 0;
+  color: rgb(var(--ta-text-dim));
+  line-height: 1.5;
+}
+
+.k-section-title {
+  font-family: var(--k-font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Chart lines glow a little on the night, as in neon (dark theme only; the series keep their colours). */
+:root:not([data-tallao-theme="light"]) .ta-chart-svg path[fill="none"]:not(.ta-chart-compare),
+:root:not([data-tallao-theme="light"]) .ta-sparkline-line {
+  filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.22)) drop-shadow(0 0 10px rgb(var(--k-blue) / 0.35));
+}
+
+/* Switches keep their 36 x 20 drawing; their hit area grows to 44 x 44 (tallao gives 24 px tall). */
+.ktg.ta-shell .ta-switch-track::after {
+  left: -0.625rem;
+  right: -0.625rem;
+  height: 2.75rem;
+}
+

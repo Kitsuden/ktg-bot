@@ -1,0 +1,38 @@
+# KTG Bot next to a running Kitsuden (with kon-dc installed).
+#
+# KTG Bot joins Kitsuden's Docker network and forwards /api/dc/* to its API with the person's
+# own session. It holds no key. Start Kitsuden first, then:
+#
+#   cp .env.example .env        # set ORIGIN and KITSUDEN_NETWORK
+#   docker compose up -d --build
+#
+# In Kitsuden, add KTG Bot's origin to ALLOWED_ORIGINS, and serve both where the session cookie
+# reaches KTG Bot: another port of localhost, a path behind one proxy (KTG_BASE=/bot), or a
+# subdomain the cookie's domain covers.
+
+services:
+  ktg_bot:
+    build:
+      context: .
+      args:
+        # The path it is served under behind your proxy ("" at the root of its own host).
+        KTG_BASE: ${KTG_BASE:-}
+    image: kitsuden/ktg-bot:local
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      KITSUDEN_API_URL: ${KITSUDEN_API_URL:-http://kitsuden_api:3000}
+      ORIGIN: ${ORIGIN:-http://localhost:4410}
+    ports:
+      - "127.0.0.1:${KTG_PORT:-4410}:3000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    networks: [kitsuden]
+
+networks:
+  kitsuden:
+    external: true
+    # The network of your Kitsuden stack (`docker network ls`).
+    name: ${KITSUDEN_NETWORK:-kitsuden_default}
