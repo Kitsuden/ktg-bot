@@ -1,0 +1,91 @@
+name: CI
+
+# Type check, build, a run of the built server in demo mode, and the Docker image (built and
+# started, not pushed). release.yml calls it before publishing anything.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app:
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The pnpm version comes from package.json's packageManager
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm check
+
+      - name: Build
+        run: pnpm build
+
+      - name: Deploy script parses
+        run: node --check deploy/stack.mjs
+
+      # With no KITSUDEN_API_URL the server runs the in-memory demo: every page must answer.
+      - name: Smoke test (demo mode)
+        env:
+          PORT: "4410"
+          ORIGIN: http://localhost:4410
+        run: |
+          node build > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://localhost:4410/login && break; sleep 1; done
+          for path in / /login; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -L "http://localhost:4410$path")
+            echo "$path -> $code"
+            [ "$code" = 200 ] || { cat server.log; exit 1; }
+          done
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ktg-bot:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start and wait for healthy
+        run: |
+          docker run -d --name ktg -p 3000:3000 -e ORIGIN=http://localhost:3000 ktg-bot:ci
+          for i in $(seq 1 40); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' ktg)
+            [ "$state" = healthy ] && { echo "healthy after ${i}x3s"; exit 0; }
+            sleep 3
+          done
+          docker logs ktg; exit 1
