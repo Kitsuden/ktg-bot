@@ -37,27 +37,26 @@
     return { status: "pending" };
   });
 
-  const TONES: Record<string, string> = {
-    Messages: "rgb(var(--ta-series-1))",
-    Discord: "rgb(var(--ta-series-7))",
-    Rewards: "rgb(var(--ta-series-4))",
-    "Flow and data": "rgb(var(--ta-series-3))",
-    "Kons and AI": "rgb(var(--ta-accent-2))",
-  };
+  /*
+   * One colour per job: cyan is the trigger (the source above the bus), violet is every action and
+   * the AI. A step's kind is told by its glyph and its name, never by colour alone; its state by
+   * the FlowNode's word (and icon), not by a tint.
+   */
+  const ACTION = "rgb(var(--ta-accent-2))";
 </script>
 
 <FlowNode
   bind:ref={el}
   index={index + 1}
   label={entry?.label ?? step.do}
-  description={summarize(step, entry)}
+  description={summarize(step, entry, studio.words)}
   status={run.status}
   statusLabel={run.word}
   selected={studio.side === "inspect" && studio.stepIndex === index}
   change={change ?? undefined}
   changeLabel={change ? t.review[change] : undefined}
   invalid={problems.length > 0}
-  color={TONES[category]}
+  color={ACTION}
   onclick={() => studio.pick(index)}
 >
   {#snippet icon()}<Glyph name={category} size={16} />{/snippet}

@@ -3,8 +3,9 @@
   the ways to start one (blank, a template, or the AI from inside the editor).
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { goto } from "$app/navigation";
-  import { Badge, Button, ConfirmDialog, DropdownMenu, Icon, MenuItem, MenuLabel, Skeleton, Switch, toast } from "tallao";
+  import { Badge, Button, DropdownMenu, HoldToConfirm, Icon, MenuItem, MenuLabel, Skeleton, Switch, toast } from "tallao";
 
   import { messageOf } from "#lib/dc/api.ts";
   import { entries } from "#lib/dc/model.ts";
@@ -18,7 +19,8 @@
   let bots = $state<BlueprintSummary[] | null>(null);
   let templates = $state<Template[]>([]);
   let busy = $state(false);
-  let removing = $state<BlueprintSummary | null>(null);
+  /** The card that asks before its blueprint is deleted (in place, not in a dialog). */
+  let removing = $state<string | null>(null);
 
   $effect(() => {
     app.api.blueprints().then((b) => (bots = b), (e) => toast.error(messageOf(e)));
@@ -61,9 +63,22 @@
     }
   }
 
-  async function remove() {
-    const b = removing;
-    if (!b) return;
+  /** Focus inside a card: the safe Cancel when it asks, its menu when it stops asking. */
+  async function focusIn(id: string, selector: string) {
+    await tick();
+    // After the menu closes, which hands focus back to its trigger.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-bot="${id}"] ${selector}`)?.focus());
+  }
+  function ask(b: BlueprintSummary) {
+    removing = b.id;
+    void focusIn(b.id, "[data-cancel]");
+  }
+  function cancel(b: BlueprintSummary) {
+    removing = null;
+    void focusIn(b.id, "[data-more]");
+  }
+
+  async function remove(b: BlueprintSummary) {
     try {
       await app.api.deleteBlueprint(b.id);
       bots = bots?.filter((x) => x.id !== b.id) ?? null;
@@ -81,7 +96,6 @@
 <header class="k-page-head">
   <div>
     <h1>{c.title}</h1>
-    <p>{c.lead}</p>
   </div>
   <div class="tools">
     <DropdownMenu label={c.templates} placement="bottom-end">
@@ -98,12 +112,12 @@
 {#if !bots}
   <div class="grid">{#each [0, 1, 2] as i (i)}<Skeleton height="9rem" />{/each}</div>
 {:else if !bots.length}
-  <section class="empty k-cut">
+  <section class="empty k-cut ta-cut">
     <h2>{c.empty}</h2>
     <p>{c.emptyHint}</p>
     <div class="tpls">
       {#each templates as tpl (tpl.id)}
-        <button type="button" class="tpl k-cut k-cut-sm" onclick={() => create(() => app.api.installTemplate(tpl.id))}>
+        <button type="button" class="tpl k-cut ta-cut k-cut-sm ta-cut-sm k-spot ta-lock" onclick={() => create(() => app.api.installTemplate(tpl.id))}>
           <strong>{tpl.name}</strong>
           <span>{tpl.description}</span>
         </button>
@@ -111,42 +125,51 @@
     </div>
   </section>
 {:else}
-  <ul class="grid">
+  <ul class="grid k-stagger">
     {#each bots as b (b.id)}
       {@const on = onHere(b.id)}
       {@const n = count(b)}
-      <li class="bot k-cut" class:on>
+      <li class="bot k-cut ta-cut k-spot ta-lock" class:on data-bot={b.id}>
+        {#if removing === b.id}
+          <!-- Delete asks in place: the question names what is lost, and only a hold deletes. -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <div class="ask" role="group" aria-labelledby={`ask-${b.id}`} onkeydown={(e) => e.key === "Escape" && (e.preventDefault(), cancel(b))}>
+            <p id={`ask-${b.id}`}>{c.deleteConfirm(b.name)}</p>
+            <div class="ask-acts">
+              <Button variant="ghost" size="sm" data-cancel="" onclick={() => cancel(b)}>{t.cancel}</Button>
+              <HoldToConfirm tone="danger" onconfirm={() => remove(b)}>
+                {#snippet icon()}<Icon name="trash" size={15} />{/snippet}
+                {t.holdDelete}
+              </HoldToConfirm>
+            </div>
+          </div>
+        {:else}
         <div class="top">
           <span class="chip" aria-hidden="true"><Icon name="slash" size={18} /></span>
           <h2><a href={app.href(`commands/${b.id}`)}>{b.name}</a></h2>
           <DropdownMenu label={b.name} placement="bottom-end">
-            {#snippet trigger(props)}<button {...props} type="button" class="more" aria-label={b.name}><Icon name="more" size={18} strokeWidth={3} /></button>{/snippet}
+            {#snippet trigger(props)}<button {...props} type="button" class="more" data-more="" aria-label={b.name}><Icon name="more" size={18} strokeWidth={3} /></button>{/snippet}
             <MenuItem onSelect={() => goto(app.href(`commands/${b.id}`))}>{t.edit}</MenuItem>
-            <MenuItem variant="danger" onSelect={() => (removing = b)}>{t.delete}</MenuItem>
+            <MenuItem variant="danger" onSelect={() => ask(b)}>{t.delete}</MenuItem>
           </DropdownMenu>
         </div>
         {#if b.description}<p>{b.description}</p>{/if}
         <div class="foot">
           <Badge variant={b.status === "published" ? "success" : "default"} size="sm">{b.status === "published" ? c.published : c.draft}</Badge>
           <span class="meta k-readout">{c.revision(b.revision)}{n != null ? ` · ${c.entries(n)}` : ""}</span>
-          <span class="switch" title={b.status === "published" ? undefined : c.notPublished}>
-            <Switch checked={on} label={c.onHere} size="sm" disabled={b.status !== "published"} onchange={(v: boolean) => toggle(b, v)} />
-          </span>
+          {#if b.status === "published"}
+            <span class="switch">
+              <Switch checked={on} variant="liquid" label={c.onHere} onchange={(v: boolean) => toggle(b, v)} />
+            </span>
+          {:else}
+            <a class="publish-first" href={app.href(`commands/${b.id}`)} aria-label={c.publishFirstOf(b.name)}>{c.publishFirst}</a>
+          {/if}
         </div>
+        {/if}
       </li>
     {/each}
   </ul>
 {/if}
-
-<ConfirmDialog
-  open={!!removing}
-  title={removing ? c.deleteConfirm(removing.name) : ""}
-  confirmLabel={t.delete}
-  cancelLabel={t.cancel}
-  variant="danger"
-  onConfirm={remove}
-  onCancel={() => (removing = null)}
-/>
 
 <style>
   .tools {
@@ -166,6 +189,24 @@
     flex-direction: column;
     gap: 0.625rem;
     padding: 1rem 1.125rem;
+  }
+  .ask {
+    display: grid;
+    gap: 0.875rem;
+    align-content: center;
+    height: 100%;
+  }
+  .ask p {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: rgb(var(--ta-text));
+  }
+  .ask-acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
   }
   .bot.on {
     --k-edge: var(--ta-accent);
@@ -196,6 +237,27 @@
   h2 a:hover {
     color: rgb(var(--ta-accent));
   }
+  /* The whole card opens the editor (as a module card does); the menu, the switch and the draft's
+     link sit above that area. The focus ring goes on the card. */
+  h2 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  h2 a:focus-visible {
+    outline: none;
+  }
+  .bot:has(h2 a:focus-visible) {
+    outline: 2px solid rgb(var(--ta-accent));
+    outline-offset: 3px;
+  }
+  .top :global(.more),
+  .switch,
+  .publish-first {
+    position: relative;
+    z-index: 3;
+  }
   .bot p {
     margin: 0;
     font-size: 0.875rem;
@@ -217,6 +279,17 @@
   .switch {
     margin-left: auto;
     display: inline-flex;
+  }
+  /* A draft cannot be turned on: the card says what to do instead of greying a switch. */
+  .publish-first {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: rgb(var(--ta-accent));
+    text-underline-offset: 3px;
   }
   .more {
     display: grid;

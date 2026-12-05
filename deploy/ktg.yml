@@ -1,0 +1,115 @@
+# KTG Bot's additions to Kitsuden's docker-compose.yml (merged over it by deploy/compose.yml).
+#
+# Paths here come from deploy/.env and are absolute (`node deploy/stack.mjs prepare` writes them):
+# in a merged file, a relative path would be read from the Kitsuden checkout's folder.
+
+services:
+  # ── The API: kon-dc (and kon-dc-ee) inside the image, Discord's settings, KTG Bot's origin ──
+  kitsuden_api:
+    build:
+      additional_contexts:
+        # deploy/.kons: kons/kon-dc and kons/kon-dc-ee, gathered by `stack.mjs prepare`.
+        kons: ${KTG_KONS_CONTEXT:?run node deploy/stack.mjs prepare}
+      args:
+        KITSUDEN_KONS: ${KTG_KONS:-dc}
+    environment:
+      # KTG Bot forwards the person's session from its own origin: the API must accept it.
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3100,http://localhost:3101,http://localhost:4420}
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:3100}
+      # kon-dc: the Discord application (Developer Portal → General Information and Bot).
+      - DISCORD_APPLICATION_ID=${DISCORD_APPLICATION_ID:-}
+      - DISCORD_PUBLIC_KEY=${DISCORD_PUBLIC_KEY:-}
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:-}
+      - DISCORD_DISABLED_MODULES=${DISCORD_DISABLED_MODULES:-}
+      # The core agent behind KTG Bot's Agente section (empty: the section says it is off).
+      - DISCORD_BUILDER_AGENT_ID=${DISCORD_BUILDER_AGENT_ID:-}
+      # Blueprints that call other kons use the bot's own agent key (optional).
+      - DISCORD_KITSUDEN_API_URL=http://kitsuden_api:3000
+      - DISCORD_KITSUDEN_API_TOKEN=${DISCORD_BOT_AGENT_KEY:-}
+      # kon-dc-ee (KTG VIP), read only when it is in KTG_KONS.
+      - DC_EE_LICENSE_KEY=${DC_EE_LICENSE_KEY:-}
+      # The public key that verifies the license (PEM; \n for line breaks), when the kon does not bundle one.
+      - DC_EE_PUBLIC_KEY=${DC_EE_PUBLIC_KEY:-}
+      - DC_EE_SECRET=${DC_EE_SECRET:-}
+      - DC_EE_PUBLIC_URL=${DC_EE_PUBLIC_URL:-}
+      - DC_EE_BRAND_NAME=${DC_EE_BRAND_NAME:-KTG Bot}
+      - DC_EE_STRIPE_WEBHOOK_SECRET=${DC_EE_STRIPE_WEBHOOK_SECRET:-}
+      - DC_EE_STRIPE_PRICE_PLUS=${DC_EE_STRIPE_PRICE_PLUS:-}
+      - DC_EE_STRIPE_PRICE_PLUS_YEARLY=${DC_EE_STRIPE_PRICE_PLUS_YEARLY:-}
+      - DC_EE_STRIPE_PRICE_PRO=${DC_EE_STRIPE_PRICE_PRO:-}
+      - DC_EE_STRIPE_PRICE_PRO_YEARLY=${DC_EE_STRIPE_PRICE_PRO_YEARLY:-}
+      - DC_EE_STRIPE_PRICE_VIP=${DC_EE_STRIPE_PRICE_VIP:-}
+      - DC_EE_STRIPE_PRICE_VIP_YEARLY=${DC_EE_STRIPE_PRICE_VIP_YEARLY:-}
+
+  # ── The Discord gateway (Go): member joins, messages, reactions, branded bots ──
+  # Under the `gateway` profile: `stack.mjs up` creates its key and adds `gateway` to COMPOSE_PROFILES
+  # once DISCORD_BOT_TOKEN is set too, so a plain `up -d` starts it from then on (never without a token).
+  dc_gateway:
+    profiles: ["gateway"]
+    build:
+      context: ${KTG_KONS_CONTEXT}/kons/kon-dc/gateway
+    image: ${KITSUDEN_INSTANCE:-ktg}/dc-gateway:local
+    # Built here, never pulled: it holds the bot token.
+    pull_policy: never
+    container_name: ${KITSUDEN_INSTANCE:-ktg}_dc_gateway
+    restart: unless-stopped
+    depends_on:
+      kitsuden_api:
+        condition: service_healthy
+    environment:
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:-}
+      - KITSUDEN_API_URL=http://kitsuden_api:3000
+      # An agent key with only kon:dc:gateway-config, kon:dc:ingest-gateway-events,
+      # kon:dc:report-gateway-state and kon:dc-ee:gateway-bots (`stack.mjs setup` makes it).
+      - KITSUDEN_API_TOKEN=${DISCORD_GATEWAY_AGENT_KEY:-}
+      - BRANDED_BOTS=${DISCORD_BRANDED_BOTS:-}
+      - DISCORD_SHARD_COUNT=${DISCORD_SHARD_COUNT:-0}
+      - DISCORD_SHARD_IDS=${DISCORD_SHARD_IDS:-}
+      - CONFIG_POLL_SECONDS=${DISCORD_CONFIG_POLL_SECONDS:-60}
+      - GOMEMLIMIT=48MiB
+      - GOGC=50
+    expose:
+      - "8081"
+    networks:
+      - kitsuden_net_prod
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "/dc-gateway", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # ── KTG Bot: the panel people use, in front of the API ──
+  ktg_bot:
+    build:
+      context: ${KTG_DIR:?run node deploy/stack.mjs prepare}
+      args:
+        KTG_BASE: ${KTG_BASE:-}
+    image: ${KITSUDEN_INSTANCE:-ktg}/ktg-bot:local
+    pull_policy: never
+    container_name: ${KITSUDEN_INSTANCE:-ktg}_bot
+    restart: unless-stopped
+    depends_on:
+      kitsuden_api:
+        condition: service_healthy
+    environment:
+      - KITSUDEN_API_URL=http://kitsuden_api:3000
+      - ORIGIN=${KTG_ORIGIN:-http://localhost:4420}
+      - ADDRESS_HEADER=${ADDRESS_HEADER:-}
+      - XFF_DEPTH=${XFF_DEPTH:-1}
+      - KTG_TERMS_URL=${KTG_TERMS_URL:-}
+      - KTG_PRIVACY_URL=${KTG_PRIVACY_URL:-}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${KTG_PORT:-4420}:3000"
+    networks:
+      - kitsuden_net_prod
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m

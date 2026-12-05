@@ -1,26 +1,37 @@
 /**
  * KTG Bot's state above the pages: who is signed in, the servers, the one open, its modules and
  * plan. The sections read it and call its methods; each section keeps its own page data.
+ *
+ * The account: `start()` asks who is signed in with the servers, so no page draws without a session.
+ * A call refused with 401 while working (the session ran out, or was closed from another device)
+ * brings the sign-in back over the page, which stays as it was: `expired()`. Signing back in as
+ * the same person picks up where they were; as someone else, the page reloads. Signing out closes the session on the server,
+ * forgets what this browser kept about the account, and reloads, so nothing of it stays in memory.
  */
 
 import { getContext, setContext } from "svelte";
 
 import { ApiError, messageOf, type DcApi } from "#lib/dc/api.ts";
+import type { Account, AuthApi } from "#lib/dc/auth.ts";
 import type { DiscordRef, Guild, GuildModule, Plan, Status } from "#lib/dc/types.ts";
 
 import { COPY, type AppCopy, type Locale } from "./copy.ts";
 
 type Load = { kind: "loading" } | { kind: "ready" } | { kind: "signin" } | { kind: "error"; message: string };
 
-/** kon-dc-ee's paid features, and the license tier that first includes each (dc-ee.license.ts). */
+/**
+ * kon-dc-ee's paid features, and the server plan that first includes each (dc-ee.common.ts
+ * PLAN_FEATURES): Plus ($5) is a server's own bot, Security Plus and the audit log; Pro ($12) adds AI.
+ * `hosted` and `marketplace` belong to the operator's platform license, not to a server's plan.
+ */
 export const EE_FEATURES = [
+  ["branded-bots", "plus"],
+  ["security-plus", "plus"],
+  ["audit-log", "plus"],
   ["ai-builder", "pro"],
   ["ai-modules", "pro"],
   ["ai-credits", "pro"],
   ["ai-byok", "pro"],
-  ["audit-log", "pro"],
-  ["security-plus", "security"],
-  ["branded-bots", "vip"],
   ["hosted", "platform"],
   ["marketplace", "platform"],
 ] as const;
@@ -38,11 +49,18 @@ export interface EeLicense {
 
 export class Ktg {
   readonly api: DcApi;
+  readonly auth: AuthApi;
   readonly locale: Locale;
   readonly t: AppCopy;
   readonly base: string;
 
   load = $state<Load>({ kind: "loading" });
+  /** Who is signed in; null before `start()` and after the session ends. */
+  account = $state<Account | null>(null);
+  /** The sign-in came back because the session ended while working (not on the first visit). */
+  sessionEnded = $state(false);
+  /** Whose session ended: signing back in as someone else reloads, so no page keeps their data. */
+  private endedFor: string | null = null;
   status = $state<Status | null>(null);
   guilds = $state<Guild[]>([]);
   guildId = $state<string | null>(null);
@@ -59,14 +77,21 @@ export class Ktg {
   /** Modules switched on or off since the server's slash commands were last pushed. */
   unsynced = $state(false);
   syncing = $state(false);
+  /**
+   * Work in progress that the top bar shows while it runs (the agent thinking, a long save):
+   * `const done = app.working("agent", t.working)`, then `done()`. Publishing commands is shown
+   * from `syncing` on its own.
+   */
+  work = $state<{ id: string; label: string }[]>([]);
 
   guild = $derived(this.guilds.find((g) => g.id === this.guildId) ?? null);
   /** Built-in modules only: blueprints are listed under "Comandos propios". */
   builtIn = $derived(this.modules.filter((m) => !m.id.startsWith("blueprint-")));
   onCount = $derived(this.builtIn.filter((m) => m.enabled).length);
 
-  constructor(api: DcApi, locale: Locale, base: string) {
+  constructor(api: DcApi, auth: AuthApi, locale: Locale, base: string) {
     this.api = api;
+    this.auth = auth;
     this.locale = locale;
     this.t = COPY[locale];
     this.base = base;
@@ -80,7 +105,19 @@ export class Ktg {
   async start() {
     this.load = { kind: "loading" };
     try {
+      const account = await this.auth.account();
+      if (!account) {
+        this.account = null;
+        this.load = { kind: "signin" };
+        return;
+      }
+      if (this.sessionEnded && account.id !== this.endedFor) {
+        location.reload();
+        return;
+      }
       const [status, guilds] = await Promise.all([this.api.status(), this.api.guilds()]);
+      this.account = account;
+      this.sessionEnded = false;
       this.status = status;
       this.guilds = guilds.filter((g) => !g.leftAt);
       this.load = { kind: "ready" };
@@ -90,10 +127,30 @@ export class Ktg {
     }
   }
 
+  /** A call was refused with 401 while working: the sign-in comes back over the page, which stays. */
+  expired() {
+    if (this.load.kind !== "ready") return;
+    this.endedFor = this.account?.id ?? null;
+    this.account = null;
+    this.sessionEnded = true;
+    this.load = { kind: "signin" };
+  }
+
+  /** Closes the session here and on the server, forgets this browser's copy of the account, reloads. */
+  async signOut() {
+    await this.auth.signOut();
+    try {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("ktg-agent-")) localStorage.removeItem(key);
+    } catch {
+      /* storage blocked: nothing kept */
+    }
+    location.replace(`${this.base}/login`);
+  }
+
   /** The demo shows a hosted install on the Pro tier, so locked features are visible. */
   async loadLicense() {
     if (this.api.mode === "demo") {
-      this.license = { valid: true, tier: "pro", features: EE_FEATURES.filter(([, tier]) => tier === "pro").map(([f]) => f), expiresAt: null };
+      this.license = { valid: true, tier: "pro", features: EE_FEATURES.filter(([, tier]) => tier === "plus" || tier === "pro").map(([f]) => f), expiresAt: null };
       return;
     }
     try {
@@ -166,6 +223,14 @@ export class Ktg {
     m.config = config;
     if (m.enabled !== on) this.unsynced = true;
     m.enabled = on;
+  }
+
+  /** Marks work in progress until the returned function is called. */
+  working(id: string, label: string) {
+    this.work = [...this.work.filter((w) => w.id !== id), { id, label }];
+    return () => {
+      this.work = this.work.filter((w) => w.id !== id);
+    };
   }
 
   /** Pushes the server's slash commands to Discord. */

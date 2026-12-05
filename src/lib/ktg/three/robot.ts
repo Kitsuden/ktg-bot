@@ -7,28 +7,28 @@
  *   with a rim of light in KTG's gradient (violet at the top, cyan at the feet) that grows with the
  *   viewing angle, like the brand's neon outlines.
  * - It breathes, floats a little, and glances toward the pointer: a small turn of the neck, the body
- *   barely, slowly. `pulse()` flashes the rim
- *   (the home calls it as the server's activity ticks).
+ *   barely, slowly. `pulse()` flashes the rim and sends a radar ping across the deck
+ *   (the home calls it as the server's activity ticks: one ping per message, on average).
  * - `project(bone)` gives a bone's place on screen, for labels pinned to the body.
  * - It stops drawing when off screen or in a hidden tab, and draws one still frame with reduced
  *   motion. `dispose()` frees the GPU.
- * - The `hero` variant (the sign-in) is a close-up: the robot's head and shoulders fill the frame,
- *   three-quarters toward the form, before a giant outlined "KTG" in the brand gradient and a halo
- *   of light, on its own night sky, with bloom. Its entrance: the bust is printed as a hologram from
- *   the chest up while the camera glides in. It answers the form:
+ * - The `hero` variant (the sign-in) fills the page: the robot from the hips up, three-quarters
+ *   toward the form (on the right of a wide screen, above the form on a tall one), cut out of the
+ *   dark by a cool key light and two rims, with ribbons of liquid chrome drifting behind it
+ *   (ribbon.ts). Its entrance: the robot is printed as a hologram from the hips up while the camera
+ *   glides in. It answers the form:
  *   `react("type")` on each key, `react("error")` (red, a shudder) and `react("success")` (a surge,
- *   the camera pushes in). The `monitor` variant (the server's home) stays light: transparent, no
- *   bloom, no floor.
+ *   the camera pushes in). The `monitor` variant (the server's home) shows the whole robot on its
+ *   podium of light, with motes rising, on a deck of dots, a satellite riding a tilted orbit
+ *   around its chest.
  */
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+
+import { chromeStudio, createRibbon, type Ribbon } from "./ribbon.ts";
 
 export type StageVariant = "hero" | "monitor";
 
@@ -154,44 +154,35 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
   const cinematic = variant === "hero";
 
   const scene = new THREE.Scene();
-  if (cinematic) {
-    // The banner's night, painted on the sky: indigo at the top, teal at the bottom, and fog of the
-    // same blue so the floor's grid dissolves into the distance.
-    const sky = document.createElement("canvas");
-    sky.width = 4;
-    sky.height = 256;
-    const g = sky.getContext("2d")!;
-    const grad = g.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, "#1c1745");
-    grad.addColorStop(0.6, "#0d0e1d");
-    grad.addColorStop(1, "#0b2628");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 4, 256);
-    const skyTexture = new THREE.CanvasTexture(sky);
-    skyTexture.colorSpace = THREE.SRGBColorSpace;
-    scene.background = skyTexture;
-    scene.fog = new THREE.FogExp2(new THREE.Color("#111329"), 0.05);
-  }
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   scene.environment = pmrem.fromScene(room, 0.04).texture;
   // Little ambient light: the night stays dark, and the coloured lights carve the armour.
-  scene.environmentIntensity = variant === "hero" ? 0.5 : 0.4;
+  scene.environmentIntensity = variant === "hero" ? 0.32 : 0.4;
 
   const camera = new THREE.PerspectiveCamera(variant === "hero" ? 28 : 30, 1, 0.05, 100);
 
-  // Light in the brand's colours: violet key from the upper left, cyan rim from behind on the
-  // right, a blue fill from the front, a teal glow from the podium.
-  scene.add(new THREE.HemisphereLight(0x8890c0, 0x0b0c18, 0.12));
-  const key = new THREE.DirectionalLight(VIOLET, variant === "hero" ? 3.4 : 2.4);
+  // The monitor: light in the brand's colours (violet key from the upper left, cyan rim from behind
+  // on the right, a blue fill, a teal glow from the podium). The portrait: a cool, low key light
+  // and two strong rims from behind, cyan and violet, that cut the silhouette out of the dark.
+  const hero = variant === "hero";
+  scene.add(new THREE.HemisphereLight(0x8890c0, 0x0b0c18, hero ? 0.05 : 0.12));
+  const key = new THREE.DirectionalLight(hero ? new THREE.Color("#cfd3f7") : VIOLET, hero ? 1.5 : 2.4);
   key.position.set(-2.5, 3.5, 2.5);
-  const rim = new THREE.DirectionalLight(CYAN, 3.2);
+  const rim = new THREE.DirectionalLight(CYAN, hero ? 6 : 3.2);
   rim.position.set(2.8, 2.2, -2.6);
-  const fill = new THREE.DirectionalLight(BLUE, variant === "hero" ? 0.9 : 0.45);
+  const fill = new THREE.DirectionalLight(BLUE, hero ? 0.2 : 0.45);
   fill.position.set(0.5, 1.2, 4);
-  const under = new THREE.PointLight(new THREE.Color("#1fb6a6"), 1.6, 3.5, 2);
-  under.position.set(0, 0.15, 0.4);
-  scene.add(key, rim, fill, under);
+  scene.add(key, rim, fill);
+  if (hero) {
+    const rimLeft = new THREE.DirectionalLight(VIOLET, 1.4);
+    rimLeft.position.set(-2.8, 1.8, -2.4);
+    scene.add(rimLeft);
+  } else {
+    const under = new THREE.PointLight(new THREE.Color("#1fb6a6"), 1.6, 3.5, 2);
+    under.position.set(0, 0.15, 0.4);
+    scene.add(under);
+  }
 
   // ── The robot ──
   const loader = new GLTFLoader();
@@ -230,20 +221,37 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
     }
   });
 
-  // Bones by name: the model binds each armour piece to its own copy of a bone, so a turn of the
-  // head is applied to every copy of it.
+  // Bones by name: the model binds each armour piece to its own copy of a bone.
   const bones = new Map<string, THREE.Object3D[]>();
   robot.traverse((o) => {
     if (!o.name.startsWith("Character1_")) return;
     const name = o.name.replace(/^Character1_/, "").replace(/_\d+$/, "");
     bones.set(name, [...(bones.get(name) ?? []), o]);
   });
-  const rest = new Map<THREE.Object3D, THREE.Euler>();
-  for (const list of bones.values()) for (const b of list) rest.set(b, b.rotation.clone());
-  const turn = (name: string, x: number, y: number, z = 0) => {
+  // A glance is a turn around the world's vertical (yaw) and the robot's own sideways axis (pitch),
+  // applied on top of the bone's rest pose in its parent's space. Adding angles to the bone's Euler
+  // instead turned it around its own axes, which in this rig are tilted: the head rolled and twisted.
+  const rest = new Map<THREE.Object3D, THREE.Quaternion>();
+  for (const list of bones.values()) for (const b of list) rest.set(b, b.quaternion.clone());
+  const UP = new THREE.Vector3(0, 1, 0);
+  const SIDE = new THREE.Vector3(1, 0, 0);
+  const parentQ = new THREE.Quaternion();
+  const bodyQ = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  const yawQ = new THREE.Quaternion();
+  const pitchQ = new THREE.Quaternion();
+  // The copies of a bone can be chained (the model's 15 necks each hang from the one before): only
+  // the top of a chain turns and the rest follow it. Turning every copy added the turn up to 15
+  // times, at 15 pivots: the head spun around and the helmet came apart.
+  const boneName = (o: THREE.Object3D) => o.name.replace(/^Character1_/, "").replace(/_\d+$/, "");
+  const glance = (name: string, yaw: number, pitch: number) => {
+    pivot.getWorldQuaternion(bodyQ);
     for (const b of bones.get(name) ?? []) {
-      const r = rest.get(b)!;
-      b.rotation.set(r.x + x, r.y + y, r.z + z);
+      if (!b.parent || boneName(b.parent) === name) continue;
+      b.parent.getWorldQuaternion(parentQ).invert();
+      yawQ.setFromAxisAngle(axis.copy(UP).applyQuaternion(parentQ).normalize(), yaw);
+      pitchQ.setFromAxisAngle(axis.copy(SIDE).applyQuaternion(bodyQ).applyQuaternion(parentQ).normalize(), pitch);
+      b.quaternion.copy(yawQ).multiply(pitchQ).multiply(rest.get(b)!);
     }
   };
 
@@ -279,6 +287,54 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
   podium.position.y = 0.01;
   world.add(podium);
 
+  // ── The deck: a floor of dots around the podium, fading out with distance (the panel's own dot
+  // grid, in 3D), and the server's pulse as a radar ping running out across it ──
+  const deckDots: number[] = [];
+  const deckColors: number[] = [];
+  const STEP = 0.16;
+  for (let x = -2.6; x <= 2.6; x += STEP) {
+    for (let z = -2.6; z <= 2.6; z += STEP) {
+      const d = Math.hypot(x, z);
+      if (d < 1.12 || d > 2.6) continue;
+      deckDots.push(x, 0.004, z);
+      // Additive light: a darker dot is a fainter one.
+      const fade = Math.pow(1 - (d - 1.12) / 1.48, 1.6) * 0.75;
+      deckColors.push(0.38 * fade, 0.62 * fade, 0.95 * fade);
+    }
+  }
+  const deckGeo = new THREE.BufferGeometry();
+  deckGeo.setAttribute("position", new THREE.Float32BufferAttribute(deckDots, 3));
+  deckGeo.setAttribute("color", new THREE.Float32BufferAttribute(deckColors, 3));
+  const deck = new THREE.Points(
+    deckGeo,
+    new THREE.PointsMaterial({ size: 0.022, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  world.add(deck);
+  const ping = ring(1.0, 0.018, CYAN, 0);
+  ping.position.y = 0.012;
+  world.add(ping);
+  /** 0 → 1 while a ping runs out; above 1 at rest. */
+  let pingAge = 9;
+
+  // ── An orbit around the chest: a tilted ring of light and a small satellite riding it ──
+  const orbit = new THREE.Group();
+  const orbitLine = new THREE.Mesh(
+    new THREE.RingGeometry(0.74, 0.745, 160),
+    new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  );
+  orbitLine.rotation.x = -Math.PI / 2;
+  const satellite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: glowTexture("rgba(160,230,255,1)", "rgba(61,193,234,0)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  satellite.scale.setScalar(0.09);
+  orbit.add(orbitLine, satellite);
+  orbit.position.y = 1.15;
+  orbit.rotation.set(0.32, 0, -0.18);
+  world.add(orbit);
+  let orbitAngle = 0.6;
+  const placeSatellite = () => satellite.position.set(Math.cos(orbitAngle) * 0.7425, 0, Math.sin(orbitAngle) * 0.7425);
+  placeSatellite();
+
   // ── Motes of light rising around it ──
   const COUNT = variant === "hero" ? 140 : 90;
   const motes = new Float32Array(COUNT * 3);
@@ -302,107 +358,30 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
   const points = new THREE.Points(moteGeo, moteMat);
   world.add(points);
 
-  // ── The sign-in's close-up: a halo behind the head and a giant outlined KTG behind it all ──
-  let wordmark: THREE.Mesh | null = null;
-  const drops: THREE.Mesh[] = [];
-  let halo: THREE.Sprite | null = null;
+  // The sign-in has no podium or motes: liquid chrome drifts behind the robot instead.
+  const ribbons: Ribbon[] = [];
+  let studio: THREE.Texture | null = null;
   if (cinematic) {
-    halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTexture("rgba(122,92,240,0.75)", "rgba(61,193,234,0)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
-    );
-    halo.scale.set(1.9, 1.9, 1);
-    halo.position.set(0.05, 1.82, -0.55);
-    world.add(halo);
-
-    // The letters as a texture: drawn once the page's display face has loaded, stroked in KTG's
-    // gradient and left hollow, like the outlined word of a poster.
-    await document.fonts?.ready;
-    const c = document.createElement("canvas");
-    c.width = 2048;
-    c.height = 760;
-    const g = c.getContext("2d")!;
-    g.font = '800 600px "Inter Tight Variable", "Inter Tight", "Inter Variable", sans-serif';
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    const stroke = g.createLinearGradient(0, 0, 2048, 0);
-    stroke.addColorStop(0, "#9045e4");
-    stroke.addColorStop(0.5, "#6189e8");
-    stroke.addColorStop(1, "#3dc1ea");
-    g.lineWidth = 14;
-    g.strokeStyle = stroke;
-    g.strokeText("KTG", 1024, 400);
-    const letters = new THREE.CanvasTexture(c);
-    letters.colorSpace = THREE.SRGBColorSpace;
-    letters.anisotropy = 4;
-    wordmark = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.6, (3.6 * 760) / 2048),
-      // Brighter than white (no tone mapping): the bloom lights the outline up.
-      new THREE.MeshBasicMaterial({ map: letters, color: new THREE.Color(2.4, 2.4, 2.4), transparent: true, depthWrite: false, fog: false, toneMapped: false, opacity: 0.95 })
-    );
-    wordmark.position.set(-0.1, 1.72, -1.05);
-    world.add(wordmark);
-
-    // Drops of liquid glass floating around the robot: real transmission, so they bend the letters,
-    // the halo and the armour behind them; a film of iridescence; a surface that ripples like a
-    // liquid. They grow in with the entrance.
-    for (const [x, y, z, r, phase] of [
-      [-0.62, 1.32, 0.42, 0.15, 0],
-      [0.66, 2.02, -0.18, 0.11, 1.7],
-      [0.58, 1.06, 0.36, 0.085, 3.1],
-    ] as const) {
-      const uDrop = { value: 0 };
-      const glass = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color("#ffffff"),
-        metalness: 0,
-        roughness: 0.04,
-        transmission: 1,
-        thickness: 0.55,
-        ior: 1.45,
-        iridescence: 0.7,
-        iridescenceIOR: 1.3,
-        clearcoat: 1,
-        clearcoatRoughness: 0.05,
-        attenuationColor: new THREE.Color("#b9a4ff"),
-        attenuationDistance: 1.4,
-        envMapIntensity: 1.3,
-      });
-      glass.onBeforeCompile = (shader) => {
-        shader.uniforms.uDrop = uDrop;
-        shader.vertexShader = shader.vertexShader
-          .replace("#include <common>", "#include <common>\nuniform float uDrop;")
-          .replace(
-            "#include <begin_vertex>",
-            `#include <begin_vertex>
-            float ripple = sin(position.x * 9.0 + uDrop * 1.3) * sin(position.y * 8.0 + uDrop * 1.1) * sin(position.z * 10.0 + uDrop * 0.9);
-            transformed += normal * ripple * 0.012;`
-          );
-      };
-      const drop = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 12), glass);
-      drop.position.set(x, y, z);
-      drop.userData = { base: new THREE.Vector3(x, y, z), phase, uDrop };
-      drops.push(drop);
-      world.add(drop);
-    }
-    // A close-up has no room for the podium.
     podium.visible = false;
+    points.visible = false;
+    deck.visible = false;
+    orbit.visible = false;
+    ping.visible = false;
+    studio = chromeStudio(renderer);
+    ribbons.push(
+      createRibbon({ envMap: studio, length: 26, width: 0.75, y: 1.05, z: -3, amplitude: 0.85, twist: 3.2, phase: 0, tilt: 0.16 }),
+      createRibbon({ envMap: studio, length: 24, width: 0.32, y: 0.5, z: -1.6, amplitude: 0.55, twist: 4.2, phase: 2.1, tilt: -0.08 })
+    );
+    for (const r of ribbons) scene.add(r.mesh);
   }
 
-  // Bloom for the sign-in: the rim, the rings and the print line glow for real.
-  let composer: EffectComposer | null = null;
-  let bloom: UnrealBloomPass | null = null;
-  if (cinematic) {
-    composer = new EffectComposer(renderer);
-    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.32, 0.82);
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
-  }
-  const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+  const draw = () => renderer.render(scene, camera);
 
   // ── Framing ──
   // The sign-in looks at the head and shoulders; the home sees the whole robot on its podium.
-  const target = variant === "hero" ? new THREE.Vector3(0, 1.5, 0) : new THREE.Vector3(0, 1.0, 0);
+  const target = new THREE.Vector3(0, 1.0, 0);
+  /** The sign-in on a wide screen: the robot stands right of centre, the form on the left. */
+  let wide = true;
   /** Where the camera rests once framed; the entrance and the success push move around it. */
   const rest3 = new THREE.Vector3();
   const place = () => {
@@ -410,19 +389,22 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
     const h = canvas.clientHeight || 1;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // Fit the bust (about 1.05 units) or the whole robot and its podium; more when the stage is narrow.
-    const fitHeight = variant === "hero" ? 1.5 : 2.45;
+    // The sign-in: the robot from the hips up, centred in the half the form leaves free on a wide
+    // screen; on a tall one its head and shoulders in the band above the form (the form takes the
+    // lower 60 %). The home: the whole robot and its podium.
+    wide = camera.aspect >= 1.05;
+    if (cinematic) target.set(0, wide ? 1.42 : 0.75, 0);
+    const fitHeight = cinematic ? (wide ? 1.9 : 1.95) : 2.45;
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     let distance = fitHeight / 2 / Math.tan(vfov / 2);
     if (camera.aspect < 0.7) distance *= 0.7 / camera.aspect;
-    world.position.x = 0;
-    // The close-up is seen a little from below; the home from a little above.
-    rest3.set(0, target.y + (variant === "hero" ? -0.08 : 0.25), distance);
+    const halfWidth = Math.tan(vfov / 2) * distance * camera.aspect;
+    world.position.x = cinematic && wide ? halfWidth * 0.5 : 0;
+    // Seen a little from below on the sign-in; the home from a little above.
+    rest3.set(0, target.y + (cinematic ? -0.05 : 0.25), distance);
     camera.position.copy(rest3);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
-    composer?.setSize(w, h);
-    bloom?.resolution.set(w / 2, h / 2);
   };
   place();
 
@@ -434,7 +416,8 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
   let age = cinematic && !still ? 0 : 99;
   let alarm = 0;
   let surge = 0;
-  const clock = new THREE.Clock();
+  // THREE.Clock is deprecated (r183): Timer reads the time once per frame, in update().
+  const clock = new THREE.Timer();
   const ENTRANCE = 2.4;
   let born = performance.now();
   let raf = 0;
@@ -445,24 +428,25 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
     look.lerp(pointer, Math.min(1, dt * (follow ? 1.6 : 0)));
     pivot.position.y = Math.sin(t * 0.9) * 0.025;
     // The close-up stands three-quarters toward the form (on the left of the sign-in).
-    pivot.rotation.y = (cinematic ? -0.42 : 0) + look.x * 0.05 + Math.sin(t * 0.25) * 0.03;
-    // Only the neck turns (every copy of it): the armour hangs from copies of bones at different
-    // depths, so turning a bone and its child as well would pull pieces apart.
-    turn("Neck", -look.y * 0.05, look.x * 0.18);
+    pivot.rotation.y = (cinematic ? (wide ? -0.42 : -0.2) : 0) + look.x * 0.05 + Math.sin(t * 0.25) * 0.03;
+    // Only the neck turns (the top of its chain): the head and the helmet's pieces follow it.
+    glance("Neck", look.x * 0.22, look.y * 0.08);
     // Breathing: the chest rises a hair.
     pivot.scale.setScalar(1 + Math.sin(t * 1.3) * 0.004);
     dashes.rotation.z += dt * 0.12;
     middle.rotation.z -= dt * 0.05;
     flash = Math.max(0, flash - dt * 1.6);
-    uniforms.uRim.value = 1.1 + flash * 1.8 + Math.sin(t * 2.0) * 0.08;
+    // The portrait keeps the brand's glow to a thin edge: graphite armour, one accent.
+    uniforms.uRim.value = (cinematic ? 0.55 : 1.1) + flash * 1.8 + Math.sin(t * 2.0) * 0.08;
+    for (const r of ribbons) r.update(t + (still ? 6 : 0));
 
     if (cinematic) {
       // The entrance runs on the wall clock: a slow GPU drawing few frames still sees it in 2.4 s.
       age = still ? 99 : (performance.now() - born) / 1000;
       // The entrance: printed from the feet up while the camera glides in from afar and above.
       const print = easeOut(age / (ENTRANCE * 0.8));
-      // Only the upper body is in frame: the print runs from the hips (0.5) over the helmet (2.15).
-      uniforms.uReveal.value = age >= ENTRANCE ? 99 : 0.5 + print * 1.65;
+      // The robot is in frame from the hips: the print runs from there (0.6) over the helmet (2.25).
+      uniforms.uReveal.value = age >= ENTRANCE ? 99 : 0.6 + print * 1.65;
       const glide = easeOut(age / ENTRANCE);
       // A refusal turns the light red and makes the robot shudder; a success surges and pushes in.
       alarm = Math.max(0, alarm - dt * 0.9);
@@ -471,19 +455,8 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
       uniforms.uBottom.value.copy(CYAN).lerp(CRIMSON, alarm);
       pivot.position.x = alarm > 0.05 ? Math.sin(t * 60) * 0.025 * alarm : 0;
       uniforms.uRim.value += surge * 3;
-      if (bloom) bloom.strength = 0.55 + flash * 0.4 + surge * 1.2;
-      // The letters and the halo come up with the print, and breathe with the light.
-      if (wordmark) (wordmark.material as THREE.MeshBasicMaterial).opacity = Math.min(0.95, glide * 1.1) * (0.85 + flash * 0.15 + surge * 0.3);
-      if (halo) (halo.material as THREE.SpriteMaterial).opacity = glide * (0.42 + Math.sin(t * 1.4) * 0.06 + surge * 0.4);
-      for (const d of drops) {
-        const { base, phase, uDrop } = d.userData as { base: THREE.Vector3; phase: number; uDrop: { value: number } };
-        uDrop.value = t + phase;
-        d.position.set(base.x + Math.sin(t * 0.5 + phase) * 0.03, base.y + Math.sin(t * 0.8 + phase) * 0.05, base.z);
-        d.rotation.set(t * 0.2 + phase, t * 0.3, 0);
-        d.scale.setScalar(Math.max(0.001, easeOut((age - 0.9 - phase * 0.12) / 1.2)) * (1 + surge * 0.15));
-      }
-      // The camera glides in from further out and lower; the pointer moves it a little (parallax,
-      // so the letters behind slide against the robot); a success pushes it in.
+      // The camera glides in from further out and lower; the pointer moves it a little (parallax
+      // against the page's type); a success pushes it in.
       camera.position.set(
         rest3.x + look.x * 0.22,
         rest3.y - (1 - glide) * 0.5 - look.y * 0.06,
@@ -492,6 +465,13 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
       camera.lookAt(target.x, target.y - (1 - glide) * 0.15, target.z);
     }
     (inner.material as THREE.MeshBasicMaterial).opacity = 0.75 + flash * 0.25;
+    // The satellite rides its orbit (a lap in about 40 s); the ping runs out in 1.6 s.
+    orbitAngle += dt * 0.16;
+    placeSatellite();
+    pingAge += dt / 1.6;
+    const run = Math.min(pingAge, 1);
+    ping.scale.setScalar(0.65 + run * 1.95);
+    (ping.material as THREE.MeshBasicMaterial).opacity = pingAge < 1 ? 0.55 * (1 - run) * (1 - run) : 0;
     const pos = moteGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < COUNT; i++) {
       let y = pos.getY(i) + speeds[i] * dt;
@@ -504,8 +484,9 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
   const frame = () => {
     raf = 0;
     if (!visible) return;
+    clock.update();
     const dt = Math.min(clock.getDelta(), 0.05);
-    animate(dt, clock.elapsedTime);
+    animate(dt, clock.getElapsed());
     draw();
     options.onFrame?.();
     raf = requestAnimationFrame(frame);
@@ -519,7 +500,7 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting && document.visibilityState === "visible";
     if (visible && !still && !raf) {
-      clock.getDelta();
+      clock.update();
       raf = requestAnimationFrame(frame);
     }
   });
@@ -527,7 +508,7 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
   const onVisibility = () => {
     visible = document.visibilityState === "visible";
     if (visible && !still && !raf) {
-      clock.getDelta();
+      clock.update();
       raf = requestAnimationFrame(frame);
     }
   };
@@ -551,6 +532,8 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
     },
     pulse(strength = 1) {
       flash = Math.min(1, flash + strength);
+      // A ping only where things may move: a still scene keeps the flash alone.
+      if (!still) pingAge = 0;
       if (still) drawOnce();
     },
     react(kind) {
@@ -576,9 +559,8 @@ export async function createRobotStage(canvas: HTMLCanvasElement, options: Stage
           mat.dispose();
         }
       });
-      composer?.dispose();
-      (scene.background as THREE.Texture | null)?.dispose?.();
       scene.environment?.dispose();
+      studio?.dispose();
       pmrem.dispose();
       room.dispose?.();
       renderer.dispose();

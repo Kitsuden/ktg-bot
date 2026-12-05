@@ -7,7 +7,7 @@
   Its work never lands by itself. Violet marks everything the AI wrote.
 -->
 <script lang="ts">
-  import { Button, PromptInput, SuggestionChips, Thinking } from "tallao";
+  import { Button, PromptInput, SuggestionChips, Thinking, ThinkingOrb } from "tallao";
 
   import type { Studio } from "./state.svelte";
 
@@ -23,7 +23,7 @@
 
 <section class="dock" aria-label={editing ? t.askChange : t.describe}>
   {#if studio.generating}
-    <div class="status"><Thinking running summary={editing ? t.editing : t.generating} /></div>
+    <div class="status"><ThinkingOrb state="thinking" size={40} dots={220} aria-hidden="true" /><Thinking running summary={editing ? t.editing : t.generating} /></div>
   {:else if studio.review && changes}
     <div class="draft review" role="status">
       <p>
@@ -81,8 +81,9 @@
     gap: 0.5rem;
     padding: 0.75rem 1rem 0.875rem;
     border-top: 1px solid rgb(var(--ta-border));
-    background: rgb(var(--ta-surface) / 0.85);
-    backdrop-filter: blur(10px);
+    background: var(--k-float-bg, rgb(var(--ta-surface) / 0.85));
+    -webkit-backdrop-filter: var(--k-float-blur, blur(10px));
+    backdrop-filter: var(--k-float-blur, blur(10px));
   }
   /* The prompt is the AI's door: its focus ring is violet, the colour of what the AI writes. */
   .dock :global(.ta-prompt:focus-within) {
@@ -90,6 +91,9 @@
     box-shadow: 0 0 0 3px rgb(var(--ta-accent-2) / 0.18);
   }
   .status {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     color: rgb(var(--ta-accent-2));
   }
   .draft {
@@ -129,6 +133,16 @@
   }
   @media (max-width: 760px) {
     .dock :global(.ta-chips) {
+      display: none;
+    }
+  }
+  /* A short window (a 640 px laptop) keeps the canvas: the ideas show only while you type here. */
+  @media (max-height: 760px) {
+    .dock {
+      gap: 0.375rem;
+      padding: 0.5rem 1rem 0.625rem;
+    }
+    .dock:not(:focus-within) :global(.ta-chips) {
       display: none;
     }
   }

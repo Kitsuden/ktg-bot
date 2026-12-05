@@ -71,6 +71,8 @@ export const TRIGGER_TITLE: Record<TriggerOn, string> = {
   voice_join: "Someone joins voice",
   voice_leave: "Someone leaves voice",
   item_used: "Someone uses an item",
+  role_add: "Someone gets a role",
+  role_remove: "Someone loses a role",
   schedule: "On a schedule",
   kon_event: "Another kon emits an event",
 };
@@ -174,29 +176,116 @@ const quote = (v: unknown, max = 64) => {
   return s.length > max ? `“${s.slice(0, max - 1)}…”` : `“${s}”`;
 };
 
+/** The words a step's one-line summary is written with, per language. */
+export interface SummaryWords {
+  embed: (title: string) => string;
+  untitled: string;
+  emptyMessage: string;
+  cooldown: (time: string, per: string) => string;
+  per: Record<string, string>;
+  /** Singular and plural of each unit. */
+  units: Record<"day" | "hour" | "minute" | "second", [string, string]>;
+  coins: string;
+  give: (amount: unknown, currency: string) => string;
+  charge: (amount: unknown, currency: string) => string;
+  read: (currency: string, into: string) => string;
+  role: (id: unknown) => string;
+  card: (kind: string) => string;
+  pickWeighted: (n: number) => string;
+  number: (min: unknown, max: unknown) => string;
+  later: (minutes: unknown, steps: number) => string;
+  modal: (name: unknown) => string;
+  panel: (name: unknown) => string;
+  emit: (event: string) => string;
+  anEvent: string;
+  ai: string;
+  timeout: (minutes: unknown, reason: string) => string;
+  noReason: string;
+  top: (n: unknown, currency: string) => string;
+  end: string;
+}
+
+export const SUMMARY_WORDS: Record<"en" | "es", SummaryWords> = {
+  en: {
+    embed: (title) => `An embed: ${title}`,
+    untitled: "untitled",
+    emptyMessage: "An empty message",
+    cooldown: (time, per) => `Once every ${time} per ${per}`,
+    per: { user: "member", member: "member", channel: "channel", guild: "server", server: "server" },
+    units: { day: ["day", "days"], hour: ["hour", "hours"], minute: ["minute", "minutes"], second: ["second", "seconds"] },
+    coins: "coins",
+    give: (n, c) => `Give ${n} ${c}`,
+    charge: (n, c) => `Charge ${n} ${c}`,
+    read: (c, v) => `Read the ${c} balance into ${v}`,
+    role: (id) => `Role ${id}`,
+    card: (kind) => `Draw a ${kind} card`,
+    pickWeighted: (n) => `Pick one of ${n} by weight`,
+    number: (min, max) => `A number from ${min} to ${max}`,
+    later: (m, n) => `In ${m} min, ${n} more steps`,
+    modal: (m) => `Show the form ${m}`,
+    panel: (p) => `Post the panel ${p}`,
+    emit: (e) => `Emit ${e}`,
+    anEvent: "an event",
+    ai: "Answer with the server's agent",
+    timeout: (m, r) => `${m} min, ${r}`,
+    noReason: "no reason",
+    top: (n, c) => `Top ${n} by ${c}`,
+    end: "End here",
+  },
+  es: {
+    embed: (title) => `Un embed: ${title}`,
+    untitled: "sin título",
+    emptyMessage: "Un mensaje vacío",
+    cooldown: (time, per) => `Una vez cada ${time} por ${per}`,
+    per: { user: "miembro", member: "miembro", channel: "canal", guild: "servidor", server: "servidor" },
+    units: { day: ["día", "días"], hour: ["hora", "horas"], minute: ["minuto", "minutos"], second: ["segundo", "segundos"] },
+    coins: "monedas",
+    give: (n, c) => `Dar ${n} ${c}`,
+    charge: (n, c) => `Cobrar ${n} ${c}`,
+    read: (c, v) => `Leer el saldo de ${c} en ${v}`,
+    role: (id) => `Rol ${id}`,
+    card: (kind) => `Dibujar una tarjeta ${kind}`,
+    pickWeighted: (n) => `Elegir una de ${n} por peso`,
+    number: (min, max) => `Un número de ${min} a ${max}`,
+    later: (m, n) => `En ${m} min, ${n} pasos más`,
+    modal: (m) => `Mostrar el formulario ${m}`,
+    panel: (p) => `Publicar el panel ${p}`,
+    emit: (e) => `Emitir ${e}`,
+    anEvent: "un evento",
+    ai: "Responder con el agente del servidor",
+    timeout: (m, r) => `${m} min, ${r}`,
+    noReason: "sin motivo",
+    top: (n, c) => `Los ${n} primeros en ${c}`,
+    end: "Terminar aquí",
+  },
+};
+
 /** One line saying what a step does with its own settings: «Give 50 coins», «Wait 30 s per member». */
-export function summarize(step: Step, catalog?: StepEntry): string {
+export function summarize(step: Step, catalog?: StepEntry, w: SummaryWords = SUMMARY_WORDS.en): string {
   const s = step as Record<string, unknown>;
+  const cur = () => (s.currency == null || s.currency === "coins" ? w.coins : String(s.currency));
   switch (step.do) {
     case "reply":
     case "update_message":
     case "send_message":
     case "dm":
-      return quote(s.content) || (Array.isArray(s.embeds) && s.embeds.length ? `An embed: ${quote((s.embeds[0] as Record<string, unknown>).title) || "untitled"}` : "An empty message");
-    case "cooldown":
-      return `Once every ${duration(Number(s.seconds))} per ${s.per ?? "user"}`;
+      return quote(s.content) || (Array.isArray(s.embeds) && s.embeds.length ? w.embed(quote((s.embeds[0] as Record<string, unknown>).title) || w.untitled) : w.emptyMessage);
+    case "cooldown": {
+      const per = String(s.per ?? "user");
+      return w.cooldown(duration(Number(s.seconds), w), w.per[per] ?? per);
+    }
     case "wallet_add":
-      return `Give ${s.amount} ${s.currency ?? "coins"}`;
+      return w.give(s.amount, cur());
     case "wallet_take":
-      return `Charge ${s.amount} ${s.currency ?? "coins"}`;
+      return w.charge(s.amount, cur());
     case "wallet_get":
-      return `Read the ${s.currency ?? "coins"} balance into {{var.${s.saveAs}}}`;
+      return w.read(cur(), `{{var.${s.saveAs}}}`);
     case "add_role":
     case "remove_role":
     case "toggle_role":
-      return `Role ${s.roleId}`;
+      return w.role(s.roleId);
     case "card":
-      return `Draw a ${s.kind ?? "rank"} card`;
+      return w.card(String(s.kind ?? "rank"));
     case "item_add":
     case "item_take":
       return `${s.quantity ?? 1} × ${s.item}`;
@@ -205,40 +294,40 @@ export function summarize(step: Step, catalog?: StepEntry): string {
     case "create_thread":
       return quote(s.name);
     case "random":
-      return Array.isArray(s.pick) ? `Pick one of ${s.pick.length} by weight` : `A number from ${s.min} to ${s.max}`;
+      return Array.isArray(s.pick) ? w.pickWeighted(s.pick.length) : w.number(s.min, s.max);
     case "math":
       return `${s.expr} → {{var.${s.saveAs}}}`;
     case "set_var":
       return `{{var.${s.name}}} = ${quote(s.value, 40)}`;
     case "later":
-      return `In ${s.minutes} min, ${(s.steps as unknown[] | undefined)?.length ?? 0} more steps`;
+      return w.later(s.minutes, (s.steps as unknown[] | undefined)?.length ?? 0);
     case "open_modal":
-      return `Show the form ${s.modal}`;
+      return w.modal(s.modal);
     case "post_panel":
-      return `Post the panel ${s.panel}`;
+      return w.panel(s.panel);
     case "kon_call":
       return `${s.method ?? "GET"} ${s.path ?? ""}`.trim();
     case "emit_event":
-      return `Emit ${s.event ?? "an event"}`;
+      return w.emit(String(s.event ?? w.anEvent));
     case "ai_reply":
-      return quote(s.prompt) || "Answer with the server's agent";
+      return quote(s.prompt) || w.ai;
     case "timeout":
-      return `${s.minutes} min, ${quote(s.reason, 30) || "no reason"}`;
+      return w.timeout(s.minutes, quote(s.reason, 30) || w.noReason);
     case "leaderboard":
-      return `Top ${s.limit ?? 10} by ${s.currency ?? "coins"}`;
+      return w.top(s.limit ?? 10, cur());
     case "stop":
-      return quote(s.message) || "End here";
+      return quote(s.message) || w.end;
     default:
       return catalog?.description ?? "";
   }
 }
 
-function duration(seconds: number): string {
-  if (!Number.isFinite(seconds)) return "?";
-  if (seconds % 86400 === 0) return `${seconds / 86400} d`;
-  if (seconds % 3600 === 0) return `${seconds / 3600} h`;
-  if (seconds % 60 === 0) return `${seconds / 60} min`;
-  return `${seconds} s`;
+/** A time span in words: «day», «2 hours», «90 seconds». */
+function duration(seconds: number, w: SummaryWords): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "?";
+  const [n, unit] =
+    seconds % 86400 === 0 ? [seconds / 86400, w.units.day] : seconds % 3600 === 0 ? [seconds / 3600, w.units.hour] : seconds % 60 === 0 ? [seconds / 60, w.units.minute] : [seconds, w.units.second];
+  return n === 1 ? unit[0] : `${n} ${unit[1]}`;
 }
 
 export const GUARD_TEXT: Record<string, string> = {
@@ -277,6 +366,8 @@ export interface TraceLine {
   vars?: Array<{ name: string; before: unknown; after: unknown }>;
   /** How many messages the bot had said when the step ended (the preview up to this step). */
   said?: number;
+  /** What the step said, with its placeholders filled in (the sample values of the dry run). */
+  output?: string;
 }
 
 export interface Simulation {
@@ -388,7 +479,7 @@ export function rowsOf(rows: Component[][] | undefined): PreviewMessage["rows"] 
 }
 
 /** Runs an entry's steps against sample values: which ran, which a guard skipped, what was said. */
-export function simulate(def: Definition, entryKey: string, steps: Step[]): Simulation {
+export function simulate(def: Definition, entryKey: string, steps: Step[], words: SummaryWords = SUMMARY_WORDS.en): Simulation {
   const ctx = sampleContext(entryKey, def);
   const vars = ctx.var as Record<string, unknown>;
   const trace: TraceLine[] = [];
@@ -406,6 +497,12 @@ export function simulate(def: Definition, entryKey: string, steps: Step[]): Simu
     }
     const was = JSON.parse(JSON.stringify(vars)) as Record<string, unknown>;
     const s = step as Record<string, unknown>;
+    const spoke = messages.length;
+    /** The text of the last message this step added, filled in. */
+    const output = () => {
+      const m = messages.length > spoke ? messages.at(-1)! : null;
+      return m ? (m.content ?? m.poll?.question ?? m.embeds?.[0]?.title ?? m.embeds?.[0]?.description ?? undefined) || undefined : undefined;
+    };
     const save = (v: unknown) => {
       const name = (s.saveAs ?? s.name) as string | undefined;
       if (name) vars[name] = v;
@@ -464,10 +561,10 @@ export function simulate(def: Definition, entryKey: string, steps: Step[]): Simu
     }
     if (step.do === "stop") {
       if (s.message) messages.push({ where: "reply", ephemeral: true, content: render(s.message, ctx), embeds: [], rows: [] });
-      trace.push({ index, outcome: "stopped", note: summarize(step), vars: changesSince(was), said: messages.length });
+      trace.push({ index, outcome: "stopped", note: summarize(step, undefined, words), vars: changesSince(was), said: messages.length, output: output() });
       break;
     }
-    trace.push({ index, outcome: "ran", note: summarize(step), vars: changesSince(was), said: messages.length });
+    trace.push({ index, outcome: "ran", note: summarize(step, undefined, words), vars: changesSince(was), said: messages.length, output: output() });
   }
   return { trace, messages, modal };
 }

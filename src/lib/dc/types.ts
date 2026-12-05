@@ -43,6 +43,8 @@ export const TRIGGERS = [
   "voice_join",
   "voice_leave",
   "item_used",
+  "role_add",
+  "role_remove",
   "schedule",
   "kon_event",
 ] as const;
@@ -87,6 +89,8 @@ export interface Modal {
 export interface Trigger {
   on: TriggerOn;
   event?: string;
+  /** Narrows when it runs. `roleId`: role_add / role_remove only for that role. */
+  match?: { roleId?: string } & Record<string, unknown>;
   schedule?: { everyMinutes?: number; at?: string; days?: string[]; timezone?: string };
   steps?: Step[];
 }
@@ -252,6 +256,24 @@ export interface DiscordRef {
   managed?: boolean;
 }
 
+/** A server's custom emoji (GET /guilds/:g/emojis). Its picture is on Discord's CDN. */
+export interface GuildEmoji {
+  id: string;
+  name: string;
+  animated: boolean;
+  /** False when the server lost the boosts that paid for its slot. */
+  available: boolean;
+  /** Demo only: there is no CDN behind a demo emoji, so it carries its own picture. */
+  imageUrl?: string;
+}
+
+/** A new emoji: a PNG, JPEG, GIF or WebP data URI up to 256 KB, or another emoji's id to copy. */
+export type EmojiIn = { name: string; image: string } | { name: string; fromEmojiId: string; animated?: boolean };
+
+/** Where Discord serves an emoji's picture. */
+export const emojiUrl = (e: Pick<GuildEmoji, "id" | "animated" | "imageUrl">, size = 96) =>
+  e.imageUrl ?? `https://cdn.discordapp.com/emojis/${e.id}.${e.animated ? "gif" : "png"}?size=${size}`;
+
 // ── The server assistant (POST /guilds/:g/assistant) ─────────────────────────────────────────
 
 export interface AssistantTurn {
@@ -365,4 +387,220 @@ export interface ImportResult {
   guilds: number;
   modules: number;
   skipped: string[];
+}
+
+// ── Watchtower: the bot's health in one server (GET /guilds/:id/watchtower) ──────────────────
+// kon-dc's shape as of 2026-12-03 (PR kitsuden-kons#23). Everything but permissions is recorded
+// live as the bot runs; permissions are checked on demand (POST /permissions/check) and by the GET
+// itself when the last check is older than 6 h.
+
+/** The seven areas, always all seven and in this order: one tile each. */
+export type WatchArea = "connection" | "commands" | "permissions" | "feeds" | "schedule" | "ai" | "sync";
+export type WatchStatus = "ok" | "warning" | "critical" | "off" | "unknown";
+/**
+ * What went wrong: kon-dc's stable codes. KTG writes the words for each; `message`/`hint` (English,
+ * from the server) are the fallback for a cause KTG does not know yet.
+ */
+export type WatchCause =
+  | "missing-permissions"
+  | "missing-access"
+  | "unknown-channel"
+  | "unknown-role"
+  | "unknown-message"
+  | "role-above-bot"
+  | "role-managed"
+  | "cannot-dm"
+  | "bad-token"
+  | "rate-limited"
+  | "discord-down"
+  | "discord-error"
+  | "not-found"
+  | "http-error"
+  | "timeout"
+  | "not-configured"
+  | "step-failed"
+  | "kon-call-failed"
+  | "gateway-down"
+  | "gateway-blocked"
+  | "commands-out-of-sync"
+  | "failed";
+
+export interface WatchProblem {
+  id: string;
+  /** A paid membership's role reports under "modules", which has no tile. */
+  area: WatchArea | "modules";
+  /**
+   * What failed: "command:/name[ sub]", "component:<module>:<id>", "modal:…", "module:<id>:<event>",
+   * "schedule:<module>:<key>", "panel:<module>:<panel>:<channel>", "feed:<id>", "channel:<id>",
+   * "role:<id>", "guild:manage-roles", "check", "commands", "membership:<tierId>".
+   */
+  source: string;
+  cause: WatchCause | string;
+  severity: "warning" | "critical";
+  message: string;
+  hint: string | null;
+  /** Facts for the words; every key optional. Names are not resolved: use channels() and roles(). */
+  detail: {
+    channelId?: string;
+    roleId?: string;
+    userId?: string;
+    moduleId?: string;
+    /** Discord's numeric error code. */
+    code?: number;
+    /** HTTP status. */
+    status?: number;
+    /** Permission names missing, e.g. ["Send Messages", "Embed Links"], or ["Manage Roles"] for "guild:manage-roles". */
+    missing?: string[];
+    /** Permission problems: the channel's name at the last check, and the modules that use it. */
+    channelName?: string;
+    usedBy?: string[];
+    /** Feed problems. */
+    feedId?: string;
+    kind?: string;
+    feedChannelId?: string;
+    [key: string]: unknown;
+  };
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  resolvedAt: string | null;
+}
+
+export interface WatchShard {
+  id: number;
+  status: "ready" | "connecting" | "blocked" | "stopped";
+  latencyMs: number | null;
+  /** Since the worker started (not a 24 h window). */
+  reconnects: number;
+  guilds: number;
+  problem: string | null;
+}
+
+export interface Watchtower {
+  guildId: string;
+  generatedAt: string;
+  status: "ok" | "warning" | "critical";
+  /** Commands, events, schedules, feeds, panel redraws and AI runs in the window; percent null with none. */
+  health: { percent: number | null; ok: number; failed: number; windowHours: number };
+  activeProblems: number;
+  failedCommands24h: number;
+  /** Heartbeat to Discord, the shards' average. */
+  latencyMs: number | null;
+  gateway: {
+    /** A worker reported in the last 90 s. */
+    live: boolean;
+    worker: "go" | "api" | null;
+    version: string | null;
+    reportedAt: string | null;
+    shardCount: number;
+    /** This server's shard. */
+    shard: number | null;
+    shards: WatchShard[];
+    forwarded: number;
+    dropped: number;
+    pending: number;
+    lastBatchOkAt: string | null;
+  };
+  categories: { id: WatchArea; status: WatchStatus; problems: number; note: string | null }[];
+  /** Open only, critical first then newest, at most 50. */
+  problems: WatchProblem[];
+  permissionsCheckedAt: string | null;
+  /** Discord has what the modules declare; null: never synced from here. */
+  commandsSynced: boolean | null;
+}
+
+// ── kon-dc-ee (the paid edition): read from <base>/api/dc-ee, absent when it is not installed ──
+
+/** GET /api/dc-ee/guilds/:g/guard: panic, the hottest members, the rescue code (never the code) and the latest sweeps. */
+export interface EeGuard {
+  panic: { active: boolean; since?: string; until?: string | null; by?: string | null; reason?: string; channels?: number; invitesPaused?: boolean };
+  hottest: { userId: string; heat: number; at: string }[];
+  rescueKey: { set: boolean; createdAt?: string; createdBy?: string | null; usedAt?: string | null; usedBy?: string | null };
+  sweeps: EeSweep[];
+}
+
+export interface EeSweep {
+  id: string;
+  by: string | null;
+  action: "kick" | "ban" | "timeout" | "quarantine";
+  filters: Record<string, unknown>;
+  status: "pending" | "running" | "done" | "canceled" | "expired";
+  targets: number;
+  done: number;
+  failed: number;
+  skipped: number;
+  createdAt: string;
+}
+
+/** A ban appeal or a form answer (GET /api/dc-ee/guilds/:g/forms/entries). */
+export interface EeEntry {
+  id: string;
+  kind: "appeal" | "form";
+  formId: string | null;
+  userId: string;
+  userName: string | null;
+  answers: { id: string; label: string; value: string }[];
+  status: "open" | "accepted" | "denied";
+  decidedBy: string | null;
+  decidedAt: string | null;
+  reason: string | null;
+  note: string | null;
+  posted: boolean;
+  createdAt: string;
+}
+
+/** The public pages members open, when this Kitsuden says where they are. */
+export interface EePages {
+  appeals?: string | null;
+  /** Every form in the module's settings; `open` false: it takes no answers now. */
+  forms?: { id: string; title?: string | null; open?: boolean; url: string }[];
+}
+
+/** GET /api/dc-ee/guilds/:g/imagine: today's pictures against the plan's daily number. */
+export interface EeImagine {
+  licensed: boolean;
+  configured: boolean;
+  model: string | null;
+  enabled: boolean;
+  plan: string;
+  perDay: number;
+  today: number;
+  priceUsd: number | null;
+}
+
+/** GET /api/dc-ee/guilds/:g/linked-roles. */
+export interface EeLinked {
+  applicationId: string | null;
+  branded: boolean;
+  registeredAt: string | null;
+  clientSecretSet: boolean;
+  shareUrl: string | null;
+  connections: { userId: string; userName: string | null; values: Record<string, number> | null; pushedAt: string | null; active: boolean; error: string | null }[];
+}
+
+/** PUT /api/dc-ee/guilds/:g/linked-roles: registers the numbers with Discord. */
+export interface EeLinkedSetup {
+  metadata: unknown[];
+  verificationUrl: string;
+  shareUrl: string | null;
+  redirectUrl: string;
+}
+
+/** A Security Plus backup (GET /api/dc-ee/guilds/:g/backups). */
+export interface EeBackup {
+  id: string;
+  label: string | null;
+  automatic: boolean;
+  createdAt: string;
+  roles: number;
+  channels: number;
+}
+
+/** A member Security Plus holds in quarantine (GET /api/dc-ee/guilds/:g/quarantine). */
+export interface EeQuarantined {
+  userId: string;
+  reason: string | null;
+  by: string | null;
+  at: string;
+  roles: number;
 }

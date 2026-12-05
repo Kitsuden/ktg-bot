@@ -17,8 +17,7 @@ FROM node:22-alpine AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# tallao comes from its git repository: git is needed only here.
-RUN apk add --no-cache git && pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 COPY . .
 ARG KTG_BASE=""
 ENV KTG_BASE=${KTG_BASE}

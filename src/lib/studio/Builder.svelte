@@ -27,12 +27,14 @@
   import PublishDialog from "./PublishDialog.svelte";
   import SidePanel from "./SidePanel.svelte";
   import TopBar from "./TopBar.svelte";
+  import LeaveGuard from "#lib/ktg/LeaveGuard.svelte";
   import type { Studio } from "./state.svelte";
 
   let { studio, signInUrl = null, backHref, backLabel }: { studio: Studio; signInUrl?: string | null; backHref: string; backLabel: string } = $props();
   const t = $derived(studio.t);
 
   let publishing = $state(false);
+  let guard = $state<LeaveGuard>();
   let wide = $state(true);
   let sheetOpen = $state(false);
 
@@ -82,6 +84,7 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
+<LeaveGuard bind:this={guard} dirty={studio.dirty} />
 
 <!-- The tab says which bot is open; the bar shows its name, so the page heading is for screen readers. -->
 <svelte:head><title>{studio.bot?.name ?? "…"} · {backLabel}</title></svelte:head>
@@ -106,7 +109,7 @@
 {:else}
   <div class="studio" class:narrow={!wide}>
     <h1 class="k-sr">{studio.bot?.name ?? backLabel}</h1>
-    <TopBar {studio} onPublish={() => (publishing = true)} {backHref} {backLabel} />
+    <TopBar {studio} onPublish={() => (publishing = true)} {backHref} {backLabel} canLeave={() => guard?.ask() ?? Promise.resolve(true)} />
     <EntryRail {studio} />
     <Circuit {studio} />
     <PromptDock {studio} />

@@ -1,0 +1,350 @@
+/*
+ * KTG Bot's surfaces and motion, after the 2026 review "lo futurista y lo legible convergen":
+ *
+ * - Matte panels. What you read sits on a near-opaque surface; the room (the liquid chrome, or its
+ *   shader) shows only around the panels.
+ * - Neon with a meaning. Glow is kept for what is active: keyboard focus, the selected item, and
+ *   something running. A module that is on keeps its cyan edge, without a halo; numbers do not
+ *   glow. Cyan marks triggers and what is on; violet marks actions and the AI.
+ * - Glass only where something floats: the top bar, the phone's dock, menus, popovers, toasts, the
+ *   editor's bars. The person can turn it solid (the account menu), and a system that asks for
+ *   less transparency gets solid unless the person chose glass.
+ * - Motion that answers: a light that follows the pointer on cards you can open, a moving border
+ *   on the agent's prompt while it works, cards that come in one after another, panels that rise
+ *   as they scroll into view, a top bar that settles as the page scrolls, and a cross-fade between
+ *   pages (View Transitions, +layout.svelte). All of it stops with reduced motion.
+ *
+ * Loaded after neon.css: the rules here win at equal specificity.
+ */
+
+/* ── Matte panels ─────────────────────────────────────────────────────────── */
+:root,
+:root[data-tallao-theme="dark"] {
+  --k-matte: rgb(var(--ta-surface) / 0.95);
+  --k-matte-edge: 255 255 255 / 0.08;
+  --k-matte-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 18px 40px -30px rgb(0 0 0 / 0.9);
+  /*
+   * Floating glass. KTG's own bars (top bar, dock, editor bars) read --k-float-*; tallao's floating
+   * layers (menus, popovers, combobox lists, dialogs, toasts…) read its "Depth" tokens: --ta-float
+   * (RGB), --ta-float-alpha, --ta-float-blur (a length), --ta-float-edge (RGB) with its alpha, and
+   * --ta-float-ring (an extra shadow).
+   */
+  --k-float-bg: rgb(var(--ta-surface) / 0.72);
+  --k-float-blur: blur(18px) saturate(1.4);
+  --ta-float: var(--ta-surface);
+  --ta-float-alpha: 0.78;
+  --ta-float-blur: 16px;
+  --ta-float-edge: 255 255 255;
+  --ta-float-edge-alpha: 0.1;
+  --ta-float-ring: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  /* Numbers and titles do not glow: nothing about them is active. */
+  --k-text-glow: none;
+}
+:root[data-tallao-theme="light"] {
+  --k-matte: rgb(var(--ta-surface) / 0.97);
+  --k-matte-edge: 16 17 33 / 0.1;
+  --k-matte-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 14px 30px -24px rgb(16 17 33 / 0.3);
+  --k-float-bg: rgb(var(--ta-surface) / 0.78);
+  --ta-float-alpha: 0.82;
+  --ta-float-edge: 16 17 33;
+  --ta-float-edge-alpha: 0.12;
+  --ta-float-ring: inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+/* Solid below "full" effects (fx.svelte.ts: the person's choice, else the system's wish for less
+   motion or transparency, decided in app.html before the first paint). */
+:root[data-ktg-fx="reduced"],
+:root[data-ktg-fx="off"] {
+  --k-float-bg: rgb(var(--ta-elevated));
+  --k-float-blur: none;
+  --ta-float: var(--ta-elevated);
+  --ta-float-alpha: 1;
+  --ta-float-blur: 0px;
+}
+/* "Off": nothing animates (as with the system's reduced motion, neon.css). */
+:root[data-ktg-fx="off"] *,
+:root[data-ktg-fx="off"] *::before,
+:root[data-ktg-fx="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+/* "Reduced": what moves on its own stops (`.ta-ambient`); what answers a click stays. A stored
+   choice sets tallao's "calm" level, which does this too (with tallao's own loops); this rule also
+   covers "reduced" picked from the system's wish for less transparency, where tallao stays "full". */
+:root:not([data-ktg-fx="full"]) .ta-ambient,
+:root:not([data-ktg-fx="full"]) .ta-ambient::before,
+:root:not([data-ktg-fx="full"]) .ta-ambient::after {
+  animation: none !important;
+}
+
+.k-cut {
+  --k-edge: var(--k-matte-edge);
+  background: var(--k-matte);
+  box-shadow: var(--k-matte-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* The frame: the side bar is part of the room's wall (matte); the top bar floats over the page. */
+.ktg.ta-shell .ta-sidebar {
+  background: rgb(var(--ta-bg) / 0.92);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ktg.ta-shell .ta-shell-top {
+  background: var(--k-float-bg);
+  -webkit-backdrop-filter: var(--k-float-blur);
+  backdrop-filter: var(--k-float-blur);
+}
+
+/* Chart lines are data at rest: no neon. */
+:root:not([data-tallao-theme="light"]) .ta-chart-svg path[fill="none"]:not(.ta-chart-compare),
+:root:not([data-tallao-theme="light"]) .ta-sparkline-line {
+  filter: none;
+}
+
+/* ── A light that follows the pointer (cards you can open: `.k-spot`) ─────── */
+/* Shell.svelte keeps --mx / --my on the card under the pointer (one listener for the page). */
+.k-spot {
+  --mx: 50%;
+  --my: -30%;
+}
+.k-spot::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(16rem circle at var(--mx) var(--my), rgb(var(--k-cyan) / 0.75), rgb(var(--k-violet) / 0.35) 40%, transparent 70%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s var(--ta-ease-out, ease-out);
+}
+.k-spot:hover::after {
+  opacity: 1;
+}
+@media (hover: none) {
+  .k-spot::after {
+    display: none;
+  }
+}
+
+/* ── A moving border: the agent's prompt while it works, the home's ask bar while typed in ── */
+@property --k-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.k-live-border {
+  position: relative;
+  isolation: isolate;
+}
+.k-live-border::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--k-angle), transparent 0 55%, rgb(var(--k-cyan)) 72%, rgb(var(--k-violet)) 86%, transparent 100%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ta-ease-out, ease-out);
+  animation: k-orbit 2.8s linear infinite;
+  animation-play-state: paused;
+}
+.k-live-border.is-live::before,
+.k-live-border.k-live-focus:focus-within::before {
+  opacity: 1;
+  animation-play-state: running;
+}
+@keyframes k-orbit {
+  to {
+    --k-angle: 360deg;
+  }
+}
+
+/* ── Cards that come in one after another (`.k-stagger` on a list or grid) ─── */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-ktg-fx="full"] .k-stagger > * {
+    animation: k-rise 0.42s var(--ta-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+  }
+  @supports (animation-delay: calc(sibling-index() * 1ms)) {
+    :root[data-ktg-fx="full"] .k-stagger > * {
+      animation-delay: calc(min(sibling-index() - 1, 12) * 35ms);
+    }
+  }
+
+  /* Panels lower down rise as they scroll into view (where the browser can tie an animation to
+     scrolling); a panel already on screen is simply there. */
+  @supports (animation-timeline: view()) {
+    :root[data-ktg-fx="full"] .ta-shell-main .k-reveal {
+      animation: k-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+
+    /* The top bar settles (a line and a shade) once the page has scrolled. */
+    .ktg.ta-shell .ta-shell-body {
+      timeline-scope: --k-page;
+    }
+    .ktg.ta-shell .ta-shell-main {
+      scroll-timeline: --k-page y;
+    }
+    :root[data-ktg-fx="full"] .ktg.ta-shell .ta-shell-top {
+      animation: k-settle linear both;
+      animation-timeline: --k-page;
+      animation-range: 0 96px;
+    }
+  }
+}
+@keyframes k-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes k-settle {
+  to {
+    box-shadow: 0 10px 28px -18px rgb(0 0 0 / 0.75);
+  }
+}
+
+/* ── Between pages: the page cross-fades and rises a little; the frame stays put ── */
+.ktg.ta-shell .page {
+  view-transition-name: k-page;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(k-page) {
+  animation: k-page-out 0.14s var(--ta-ease-out, ease-out) both;
+}
+::view-transition-new(k-page) {
+  animation: k-page-in 0.26s var(--ta-ease-out, ease-out) both;
+}
+@keyframes k-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes k-page-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-live-border::before {
+    animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ── Something that appears in place (a run's progress line): it fades up as it is inserted ── */
+.k-enter {
+  transition:
+    opacity 0.2s var(--ta-ease-out, ease-out),
+    translate 0.2s var(--ta-ease-out, ease-out);
+}
+@starting-style {
+  .k-enter {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-enter {
+    transition: opacity 0.2s;
+  }
+}
+
+/* ── The room, alive: when the shader runs (Backdrop.svelte), the still image steps aside ── */
+:root.k-live-room body::before {
+  opacity: 0;
+  transition: opacity 1.2s ease-out;
+}
+
+/* ══ The ship's frame (2026-12): instruments with cut corners, corner marks, a dot grid ══════════ */
+
+/* ── Panels with two corners cut at 45°, corner marks, and the target lock ──
+   They are tallao's (`ta-cut`, `ta-cut-sm`, `ta-lock` in tallao/base.css): every `.k-cut` panel
+   also carries `ta-cut`, every card you can open (`.k-spot`) also `ta-lock`. KTG only tunes them:
+   the lock in the room's cyan, and the pointer light and the live border follow the cut. */
+:root {
+  --ta-lock-color: rgb(var(--k-cyan));
+}
+.k-spot::after,
+.k-live-border::before {
+  corner-shape: inherit;
+}
+
+/* ── The dot grid: the room's floor plan, faint, behind every page (over the chrome) ── */
+:root {
+  --k-dot: 158 164 206 / 0.11;
+}
+:root[data-tallao-theme="light"] {
+  --k-dot: 74 76 112 / 0.13;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle at 1px 1px, rgb(var(--k-dot)) 1px, transparent 1.5px) 0 0 / 22px 22px;
+  -webkit-mask: radial-gradient(120% 90% at 55% 40%, #000 30%, transparent 85%);
+  mask: radial-gradient(120% 90% at 55% 40%, #000 30%, transparent 85%);
+}
+
+/* ── Data as instruments ── */
+/* Ranking bars are segmented LED bars (BarList `segmented`). A chart's guide lines are dots, the
+   floor plan's own (tallao's grid tokens); the base stays a line. */
+:root {
+  --ta-chart-grid-dash: 1 5;
+  --ta-chart-grid-width: 1.5;
+}
+
+/* ── A figure with its unit and its trend: telemetry, not a bare number ── */
+.k-unit {
+  margin-left: 0.3em;
+  font-family: var(--ta-font-sans);
+  font-size: 0.5em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: rgb(var(--ta-text-dim));
+  text-shadow: none;
+}
+.k-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: rgb(var(--ta-text-dim));
+  font-variant-numeric: tabular-nums;
+}
+.k-telemetry .up {
+  color: rgb(var(--ta-success));
+}

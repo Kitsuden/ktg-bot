@@ -5,13 +5,15 @@
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { Badge, Icon, Switch, toast } from "tallao";
+  import { Badge, EdgeLight, Icon, Switch, toast } from "tallao";
+  import { play } from "tallao/sound";
 
   import { messageOf } from "#lib/dc/api.ts";
   import type { GuildModule } from "#lib/dc/types.ts";
 
   import { useKtg } from "./app.svelte.ts";
-  import { iconOf, missingRequired, moduleText, privilegedOf } from "./modules.ts";
+  import { EE_COPY } from "./ee-copy.ts";
+  import { eePlanOf, iconOf, missingRequired, moduleText, privilegedOf } from "./modules.ts";
 
   let { module, compact = false }: { module: GuildModule; compact?: boolean } = $props();
 
@@ -20,12 +22,17 @@
   const text = $derived(moduleText(module, app.locale));
   const needs = $derived(privilegedOf(module.intents));
   const premium = $derived(app.isPremiumOnly(module.id));
+  /** The paid plan a server needs for this module (Plus or Pro), if any. */
+  const eePlan = $derived(eePlanOf(module.id));
+  const ee = EE_COPY[app.locale];
   const href = $derived(app.href(`modules/${module.id}`));
 
   let powered = $state(false);
   let busy = $state(false);
 
   async function toggle(on: boolean) {
+    // A tick that goes with the switch moving (tallao/sound stays silent until sound is turned on).
+    play(on ? "toggleOn" : "toggleOff");
     if (on && missingRequired(module).length) {
       toast.info(t.modules.needsSetup(text.name));
       await goto(`${href}?on=1`);
@@ -48,12 +55,14 @@
 </script>
 
 <article class="mod" class:on={module.enabled} class:powered onanimationend={(e) => e.target === e.currentTarget && (powered = false)}>
- <div class="card k-cut" class:compact>
+ <EdgeLight class="edge" color="accent" intensity={module.enabled ? 0.8 : 0.55}>
+ <div class="card k-cut ta-cut k-spot ta-lock" class:compact>
   <div class="head">
-    <span class="chip k-cut k-cut-sm" aria-hidden="true"><Icon name={iconOf(module.id)} size={18} /></span>
+    <span class="chip k-cut ta-cut k-cut-sm ta-cut-sm" aria-hidden="true"><Icon name={iconOf(module.id)} size={18} /></span>
     <h3><a {href}>{text.name}</a></h3>
     <span class="switch">
       <Switch
+        variant="liquid"
         checked={module.enabled}
         ariaLabel={t.modules.toggle(text.name)}
         disabled={busy || (premium && !module.enabled)}
@@ -62,24 +71,35 @@
     </span>
   </div>
   {#if !compact}<p>{text.description}</p>{/if}
-  {#if premium || needs.length || module.panels.length}
+  {#if eePlan || premium || needs.length || module.panels.length}
     <div class="tags">
+      {#if eePlan}<Badge variant={eePlan === "pro" ? "accent-2" : "info"} size="sm" title={ee.planHint(ee.plan[eePlan])}>{ee.plan[eePlan]}</Badge>{/if}
       {#if premium}<Badge variant="accent-2" size="sm" title={t.modules.premiumHint}>{t.modules.premiumOnly}</Badge>{/if}
-      {#each needs as n (n)}<Badge variant="warning" size="sm" title={t.modules.needsHint}>{t.modules.needs[n]}</Badge>{/each}
+      {#each needs as n (n)}<Badge size="sm" title={`${t.modules.needsWhy[n]?.[0] ?? ""} ${t.modules.needsHint}`}><Icon name="shield" size={12} />{t.modules.needs[n]}</Badge>{/each}
       {#if module.panels.length}<Badge size="sm">{t.modules.panels(module.panels.length)}</Badge>{/if}
     </div>
   {/if}
  </div>
+ </EdgeLight>
 </article>
 
 <style>
-  /* The glow lives on the wrapper: a drop-shadow is drawn after the card's clip-path. */
+  /* A module that is on keeps its cyan edge, with no halo: neon is for focus, the light under the
+     pointer, and the power-on sweep (surface.css). The glow of that sweep lives on the wrapper. */
   .mod {
     display: flex;
     transition: filter var(--ta-duration-base) var(--ta-ease-out);
   }
-  .mod.on {
-    filter: drop-shadow(0 0 10px rgb(var(--ta-accent) / 0.16));
+  /* The border that leans toward the pointer (tallao's EdgeLight) follows the card's cut corners. */
+  .mod :global(.edge) {
+    flex: 1;
+    display: flex;
+    --ta-edge-radius: var(--ta-cut-bevel, 0.875rem) var(--ta-cut-round, 0.25rem);
+    corner-shape: bevel round;
+  }
+  .mod :global(.edge::before),
+  .mod :global(.edge::after) {
+    corner-shape: inherit;
   }
   .card {
     flex: 1;
@@ -121,7 +141,6 @@
     --k-edge: var(--ta-accent);
     color: rgb(var(--ta-accent));
     background: rgb(var(--ta-accent) / 0.1);
-    filter: drop-shadow(0 0 6px rgb(var(--ta-accent) / 0.35));
   }
   h3 {
     flex: 1;
@@ -151,12 +170,6 @@
   .tags {
     position: relative;
     z-index: 1;
-  }
-  /* The whole card opens the module; the switch stays above the link's area. */
-  h3 a::after {
-    content: "";
-    position: absolute;
-    inset: 0;
   }
   .switch {
     position: relative;

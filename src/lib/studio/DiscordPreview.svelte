@@ -218,7 +218,7 @@
   }
   .app {
     padding: 0 0.3125rem;
-    font-size: 0.625rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1rem;
     color: #fff;

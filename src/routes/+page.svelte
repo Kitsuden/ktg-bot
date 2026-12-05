@@ -37,7 +37,7 @@
 
 {#if !app.guilds.length}
   <main class="empty">
-    <div class="card k-cut">
+    <div class="card k-cut ta-cut">
       <Logo size={56} glow />
       <h1>{t.noServers.title}</h1>
       <p>{t.noServers.body}</p>

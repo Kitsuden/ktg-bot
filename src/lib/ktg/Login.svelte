@@ -1,43 +1,60 @@
 <!--
-  KTG Bot's sign-in: one framed card on the night. The form on the left; on the right a panel
-  where the robot fills the frame in close-up, before a giant outlined KTG, with glass chips of
-  what KTG Bot does floating beside it and the headline on a band of frosted glass.
+  KTG Bot's sign-in. The form is the page's subject, so its pane of glass is the largest thing on
+  screen: the full height, about half the width, with the mark at its top and the line at its foot.
+  Behind it, a fixed portrait of KTG's robot (a still, not a 3D scene: the sign-in loads no WebGL)
+  fills the window, the robot on the side the pane leaves free.
 
-    ┌ card ───────────────────────────────────────────────────────────────────────┐
-    │ (mark) KTG Bot            ┌ panel ─────────────────────────────────────────┐ │
-    │                           │      K T G   (outlined, behind)  [Agente IA]  │ │
-    │ Bienvenido de vuelta      │  [Módulos]        ⟨ robot, close-up ⟩          │ │
-    │ [ Entrar con Discord ]    │                          [Comandos propios]    │ │
-    │ ── o con tu cuenta ──     │ ░ Tu bot de Discord, sin código. ░░░░░░░░░░░░░ │ │
-    │ Usuario o correo          │ ░ Módulos listos, comandos propios y un agente ░ │ │
-    │ Contraseña                │ ░ Hora local 14:52 · UTC−5        cifrada ░░░░ │ │
-    │ [ Entrar ]                └────────────────────────────────────────────────┘ │
-    └─────────────────────────────────────────────────────────────────────────────┘
+    ┌ page ──────────────────────────────────────────────────────────────────────────┐
+    │ ┌ glass, full height ──────────────────┐                     ╭─────╮           │
+    │ │ (mark) KTG Bot                       │                    ( ◯ eye )          │
+    │ │                                      │                     ╰──┬──╯           │
+    │ │ Bienvenido de vuelta                 │                      ╱    ╲           │
+    │ │ Entra para manejar tus bots…         │                    shoulders          │
+    │ │ [ Entrar con Discord             ]   │                                       │
+    │ │ ┌ Usuario o correo ──────────────┐   │                                       │
+    │ │ └────────────────────────────────┘   │                                       │
+    │ │ Tu bot de Discord, sin código.       │                                       │
+    │ └──────────────────────────────────────┘                                       │
+    └────────────────────────────────────────────────────────────────────────────────┘
 
-  Two doors, from what this server offers: Discord for owners on the hosted KTG Bot (kon-dc-ee),
-  shown only when kon-dc-ee answers; a Kitsuden username or email and password for staff, with
-  the second factor when the account has one. In the demo anything gets in.
+  On a tall screen the robot's head stands in a band above (the other portrait, facing the other
+  way) and the glass takes the rest, edge to edge.
+
+  The robot still answers the form, by its eye: a light laid exactly over the ring in the picture
+  breathes slowly, beats once per key, turns crimson on a mistake and flares on the way in.
+
+  Two doors. Discord is the owners' identity and the main one: the hosted KTG Bot's sign-in
+  (kon-dc-ee) when it answers, or the demo's stand-in. Under it, folded until asked for, a Kitsuden
+  username or email and password for the staff who run the deployment (shown open when there is
+  no Discord door), with the second factor when the account has one (the authenticator's code, or
+  a backup code when the phone is not at hand). The password leaves memory as soon as the first
+  step is done. In the demo anything gets in.
+
+  Motion follows one rule: 150–300 ms, and only to answer the person (focus, hover, a mistake, the
+  fold opening). The only idle motion is the eye's slow breath, and none of it under reduced motion.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { Alert, Button, Checkbox, Field, GlassPanel, Icon, Input, InputOTP, PasswordInput, type IconName } from "tallao";
-
-  import { authApi } from "#lib/dc/auth.ts";
+  import { onMount, tick } from "svelte";
+  import { page } from "$app/state";
+  import { fade, slide } from "svelte/transition";
+  import { Alert, Button, Checkbox, Field, GlassPanel, Input, InputOTP, PasswordInput } from "tallao";
+  import { tilt } from "tallao/motion";
 
   import { useKtg } from "./app.svelte.ts";
+  import { fx } from "./fx.svelte.ts";
   import Logo from "./Logo.svelte";
-  import RobotStage from "./three/RobotStage.svelte";
-  import type { Stage } from "./three/robot.ts";
 
   let { onSignedIn }: { onSignedIn: () => void } = $props();
 
   const app = useKtg();
   const t = app.t.login;
-  const auth = authApi(app.base);
-  const demo = app.api.mode === "demo";
-  const CHIP_ICONS: IconName[] = ["sparkle", "chip", "slash"];
+  const auth = app.auth;
+  const demo = auth.mode === "demo";
+  const words = { refused: t.refused, noUsername: t.noUsername, tooMany: t.tooMany };
 
   let step = $state<"account" | "second-factor">("account");
+  /** On the second step: a backup code instead of the authenticator's. */
+  let backup = $state(false);
   let email = $state("");
   let password = $state("");
   let remember = $state(true);
@@ -46,188 +63,480 @@
   let busy = $state(false);
   let error = $state("");
   let discordUrl = $state<string | null>(null);
-  let now = $state(new Date());
-  /** The robot's scene, once drawn: it answers the form. */
-  let scene: Stage | null = null;
+  /** Whether Discord is offered here: the hosted service, or the demo's stand-in. */
+  const hasDiscord = $derived(!!discordUrl || (demo && !!auth.demoDiscord));
+  /** The staff's username-and-password form, folded under Discord until asked for. */
+  let staffOpen = $state(false);
+  /** On the way to Discord: the link waits for Discord to answer, and a second press does nothing. */
+  let leaving = $state(false);
+  function toDiscord(e: MouseEvent) {
+    if (leaving) e.preventDefault();
+    else leaving = true;
+  }
+  /** The deployment's terms and privacy pages (KTG_TERMS_URL, KTG_PRIVACY_URL); none, no links. */
+  const legal = $derived((page.data as { legal?: { terms: string | null; privacy: string | null } }).legal ?? { terms: null, privacy: null });
   const still = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Transitions: short, and none at all for whoever asked for less motion. */
+  const quick = (ms: number) => (still ? 0 : ms);
 
-  /** A success surges the robot's light and pushes the camera in before the panel opens. */
+  // ── The eye: what the robot says back ──
+  /** "beat" for a key, "error" for a mistake, "in" on the way in; "" at rest. */
+  let mood = $state<"" | "beat" | "error" | "in">("");
+  let moodTimer: ReturnType<typeof setTimeout> | undefined;
+  function react(next: "beat" | "error" | "in", ms: number) {
+    clearTimeout(moodTimer);
+    // Off for one frame so the same mood twice in a row plays again.
+    mood = "";
+    requestAnimationFrame(() => {
+      mood = next;
+      if (next !== "in") moodTimer = setTimeout(() => (mood = ""), ms);
+    });
+  }
+  /** The form shakes once on a mistake (the class comes off when the animation ends). */
+  let shaking = $state(false);
+  function refuse(message: string) {
+    error = message;
+    react("error", 600);
+    shaking = false;
+    requestAnimationFrame(() => (shaking = true));
+  }
+
+  // ── Depth: the glass leans toward the pointer ──
+  /** tallao's tilt() over the whole page sets --ta-tilt-x/y (-1…1) and `ta-tilting`; mouse or pen
+   *  only, still under reduced motion. Only with full effects: "calm" keeps the page still. */
+  const lean = tilt({ area: "window" });
+
+  /** A success flares the robot's eye before the panel opens. */
   function enter() {
-    scene?.react("success");
-    if (still || !scene) onSignedIn();
-    else setTimeout(onSignedIn, 750);
+    react("in", 0);
+    if (still) onSignedIn();
+    else setTimeout(onSignedIn, 300);
   }
 
   onMount(() => {
     if (!demo) void auth.hostedSignIn().then((url) => (discordUrl = url));
-    const id = setInterval(() => (now = new Date()), 30_000);
-    return () => clearInterval(id);
+    // Back from Discord with the browser's back button: the page returns from the cache, waiting.
+    const back = (e: PageTransitionEvent) => e.persisted && (leaving = false);
+    addEventListener("pageshow", back);
+    return () => {
+      clearTimeout(moodTimer);
+      removeEventListener("pageshow", back);
+    };
   });
 
-  const time = $derived(now.toLocaleTimeString(app.locale, { hour: "2-digit", minute: "2-digit" }));
-  const offset = $derived.by(() => {
-    const m = -now.getTimezoneOffset();
-    const h = Math.trunc(Math.abs(m) / 60);
-    const r = Math.abs(m) % 60;
-    return `UTC${m >= 0 ? "+" : "−"}${h}${r ? `:${String(r).padStart(2, "0")}` : ""}`;
-  });
-  const secure = typeof location !== "undefined" && location.protocol === "https:";
+  let formEl = $state<HTMLFormElement>();
+  /** Unfolds the staff's form and puts the cursor in its first field. */
+  async function openStaff() {
+    staffOpen = true;
+    await tick();
+    formEl?.querySelector<HTMLInputElement>(".staff-fields input")?.focus();
+  }
+
+  async function demoDiscord() {
+    if (busy || !auth.demoDiscord) return;
+    busy = true;
+    try {
+      const r = await auth.demoDiscord();
+      if (r.kind === "done") enter();
+    } finally {
+      busy = false;
+    }
+  }
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (busy) return;
+    // The kit's own message, not the browser's bubble: the form is novalidate.
+    const missing = step === "account" ? !email.trim() || !password : !code.trim();
+    if (missing) {
+      refuse(step === "account" ? t.missing : t.missingCode);
+      return;
+    }
     error = "";
-    if (demo) return enter();
     busy = true;
     try {
-      const r = step === "account" ? await auth.signIn(email.trim(), password, remember, t.refused, t.noUsername) : await auth.secondFactor(code, trust, t.refused);
-      if (r.kind === "done") enter();
-      else if (r.kind === "second-factor") step = "second-factor";
-      else {
-        error = r.message;
-        scene?.react("error");
+      const r = step === "account" ? await auth.signIn(email.trim(), password, remember, words) : await auth.secondFactor(code.trim(), trust, backup, words);
+      if (r.kind === "done") {
+        password = "";
+        enter();
+      } else if (r.kind === "second-factor") {
+        // The password did its part: it does not wait in memory for the code.
+        password = "";
+        step = "second-factor";
+      } else {
+        refuse(r.message);
       }
     } catch {
-      error = app.t.loadFailed;
-      scene?.react("error");
+      refuse(app.t.loadFailed);
     } finally {
       busy = false;
     }
   }
 </script>
 
-<div class="login">
-  <div class="card">
-    <section class="side">
-      <a class="brand" href={app.href("")}>
-        <Logo size={40} />
-        <span class="word">KTG<span>Bot</span></span>
-      </a>
+{#snippet discordMark()}
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18.2 18.2 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.8 19.8 0 0 0 6 3l1.3-2a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 11.8 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.4-13.7ZM8.5 15.4c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4c1.2 0 2.2 1.1 2.1 2.4 0 1.3-.9 2.4-2.1 2.4Zm7 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4c1.2 0 2.2 1.1 2.1 2.4 0 1.3-.9 2.4-2.1 2.4Z" /></svg>
+{/snippet}
 
-      <!-- Each key the person types makes the robot's light beat once. -->
-      <form class="form" onsubmit={submit} oninput={() => scene?.react("type")}>
-        {#if step === "account"}
-          <header>
-            <h1>{t.title}</h1>
-            <p>{t.lead}</p>
-          </header>
-
-          {#if discordUrl}
-            <a class="discord" href={discordUrl}>
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18.2 18.2 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.8 19.8 0 0 0 6 3l1.3-2a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 11.8 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.4-13.7ZM8.5 15.4c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4c1.2 0 2.2 1.1 2.1 2.4 0 1.3-.9 2.4-2.1 2.4Zm7 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4c1.2 0 2.2 1.1 2.1 2.4 0 1.3-.9 2.4-2.1 2.4Z" /></svg>
-              {t.discord}
-            </a>
-            <p class="or"><span>{t.orAccount}</span></p>
-          {/if}
-
-          <Field label={t.email}>
-            <!-- A username or an email: an @ decides which sign-in route is asked. -->
-            <Input type="text" bind:value={email} autocomplete="username" autocapitalize="none" spellcheck="false" required={!demo} />
-          </Field>
-          <Field label={t.password}>
-            <PasswordInput bind:value={password} toggleLabel={t.show} autocomplete="current-password" required={!demo} />
-          </Field>
-          <Checkbox bind:checked={remember} label={t.remember} />
-        {:else}
-          <header>
-            <h1>{t.secondFactorTitle}</h1>
-            <p>{t.secondFactorLead}</p>
-          </header>
-          <InputOTP bind:value={code} length={6} label={t.code} autocomplete="one-time-code" oncomplete={() => undefined} />
-          <Checkbox bind:checked={trust} label={t.trust} />
-        {/if}
-
-        {#if error}<Alert variant="error">{error}</Alert>{/if}
-
-        <div class="go">
-          <Button type="submit" variant="primary" size="lg" loading={busy} class="submit">
-            {busy ? t.signingIn : step === "account" ? t.submit : t.verify}
-            {#if !busy}<Icon name="arrow-right" size={18} />{/if}
-          </Button>
-        </div>
-        {#if step === "second-factor"}
-          <button type="button" class="back" onclick={() => ((step = "account"), (code = ""), (error = ""))}>{t.back}</button>
-        {/if}
-        {#if demo}<p class="demo">{t.demo}</p>{/if}
-      </form>
-    </section>
-
-    <!-- The glass panes (tallao's GlassPanel) bend what is behind them; their rim follows the pointer. -->
-    <section class="scene" aria-label={t.sceneLabel}>
-      <RobotStage variant="hero" label={t.sceneLabel} class="robot" onReady={(s) => (scene = s)} />
-
-      <!-- What KTG Bot does, on glass beside the robot; they float in once it is printed. -->
-      <ul class="chips" aria-label={t.chipsLabel}>
-        {#each t.chips as chip, i (chip.title)}
-          <GlassPanel as="li" liquid strength={26} tint="rgb(22 24 44 / 0.34)" class="chip chip-{i}" style="--delay: {1.6 + i * 0.18}s">
-            <span class="chip-icon" aria-hidden="true"><Icon name={CHIP_ICONS[i]} size={16} /></span>
-            <span class="chip-text"><strong>{chip.title}</strong><span>{chip.note}</span></span>
-          </GlassPanel>
-        {/each}
-      </ul>
-
-      <GlassPanel liquid strength={26} tint="rgb(13 14 29 / 0.55)" class="band">
-        <p class="headline">{t.headline}</p>
-        <p class="sub">{t.sub}</p>
-        <p class="status">
-          <span><span class="k-readout">{t.localTime} {time}</span> · {offset}</span>
-          {#if secure}<span class="secure"><span class="dot" aria-hidden="true"></span>{t.secure}</span>{/if}
-        </p>
-      </GlassPanel>
-    </section>
+<!-- The page's main landmark; inside the re-sign-in dialog, over the panel's own <main>, a plain block. -->
+<svelte:element
+  this={app.sessionEnded ? "div" : "main"}
+  class="login"
+  class:opened={staffOpen || step === "second-factor"}
+  {@attach fx.ambient ? lean : undefined}
+>
+  <!-- The portrait: the robot facing left on a wide screen (the pane is on the left), facing right
+       on a tall one. Decoration: the form says it all in words. -->
+  <div class="stage" data-mood={mood} aria-hidden="true">
+    <picture>
+      <source media="(max-aspect-ratio: 21/20)" type="image/avif" srcset="/posters/login-robot-left-800.avif 800w, /posters/login-robot-left-1280.avif 1280w, /posters/login-robot-left-2000.avif 2000w" sizes="300vw" />
+      <source media="(max-aspect-ratio: 21/20)" type="image/webp" srcset="/posters/login-robot-left-800.webp 800w, /posters/login-robot-left-1280.webp 1280w, /posters/login-robot-left-2000.webp 2000w" sizes="300vw" />
+      <source type="image/avif" srcset="/posters/login-robot-right-800.avif 800w, /posters/login-robot-right-1280.avif 1280w, /posters/login-robot-right-2000.avif 2000w" sizes="100vw" />
+      <img src="/posters/login-robot-right-1280.webp" srcset="/posters/login-robot-right-800.webp 800w, /posters/login-robot-right-1280.webp 1280w, /posters/login-robot-right-2000.webp 2000w" sizes="100vw" alt="" width="2000" height="1125" fetchpriority="high" decoding="async" />
+    </picture>
+    <span class="eye"></span>
   </div>
-</div>
+  <div class="spot" aria-hidden="true"></div>
+
+  <GlassPanel as="section" liquid follow strength={22} tint="rgb(10 11 18 / 0.72)" class="pane">
+    <span class="rim" aria-hidden="true"></span>
+    <a class="brand" href={app.href("")}>
+      <Logo size={38} />
+      <span class="word">KTG<span>Bot</span></span>
+    </a>
+
+    <!-- Each key the person types makes the robot's eye beat once. -->
+    <form
+      class="form"
+      class:shaking
+      novalidate
+      bind:this={formEl}
+      onsubmit={submit}
+      oninput={() => react("beat", 220)}
+      onanimationend={(e) => {
+        if (e.animationName.endsWith("shake")) shaking = false;
+      }}
+    >
+      {#key step}
+        <div class="step" in:fade={{ duration: quick(220) }}>
+          {#if step === "account"}
+            <header>
+              <h1>{t.title}</h1>
+              <p>{t.lead}</p>
+            </header>
+            {#if app.sessionEnded}<Alert variant="warning">{t.sessionEnded}</Alert>{/if}
+
+            <!-- Discord is the identity: owners sign in with it. The password door is for staff. -->
+            {#if discordUrl}
+              <a class="discord" class:leaving href={discordUrl} onclick={toDiscord} aria-busy={leaving} aria-disabled={leaving}>
+                {#if leaving}<span class="spin" aria-hidden="true"></span>{:else}{@render discordMark()}{/if}{t.discord}
+              </a>
+            {:else if demo}
+              <button type="button" class="discord" onclick={demoDiscord} disabled={busy} aria-busy={busy}>
+                {#if busy}<span class="spin" aria-hidden="true"></span>{:else}{@render discordMark()}{/if}{t.discord}
+              </button>
+            {/if}
+
+            {#if hasDiscord && !staffOpen}
+              <div class="staff">
+                <button type="button" class="back" aria-expanded="false" onclick={openStaff}>{t.staff}</button>
+              </div>
+            {:else}
+              <div class="staff-fields" transition:slide={{ duration: quick(240) }}>
+                {#if hasDiscord}<p class="or"><span>{t.orAccount}</span></p>{/if}
+                <!-- Floating labels: the label sits in the well and rises when it has focus or text.
+                     The placeholder is a space only so CSS can tell an empty field. -->
+                <Field label={t.email} class="float-field">
+                  <!-- A username or an email: an @ decides which sign-in route is asked. -->
+                  <Input type="text" bind:value={email} placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" maxlength={254} required />
+                </Field>
+                <Field label={t.password} class="float-field">
+                  <PasswordInput bind:value={password} placeholder=" " toggleLabel={t.show} autocomplete="current-password" maxlength={256} required />
+                </Field>
+                <Checkbox bind:checked={remember} label={t.remember} />
+                <p class="first">{t.forgot}</p>
+              </div>
+            {/if}
+          {:else}
+            <header>
+              <h1>{t.secondFactorTitle}</h1>
+              <p>{backup ? t.backupLead : t.secondFactorLead}</p>
+            </header>
+            {#if backup}
+              <Field label={t.backupCode} class="float-field">
+                <Input type="text" bind:value={code} placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" maxlength={64} required />
+              </Field>
+            {:else}
+              <InputOTP bind:value={code} length={6} label={t.code} autocomplete="one-time-code" oncomplete={() => undefined} />
+            {/if}
+            <Checkbox bind:checked={trust} label={t.trust} />
+          {/if}
+        </div>
+      {/key}
+
+      {#if error}<div transition:slide={{ duration: quick(180) }}><Alert variant="error">{error}</Alert></div>{/if}
+
+      {#if step === "second-factor" || !hasDiscord || staffOpen}
+        <Button type="submit" variant="primary" size="lg" loading={busy} class="submit">
+          {busy ? t.signingIn : step === "account" ? t.submit : t.verify}
+        </Button>
+      {/if}
+      {#if step === "second-factor"}
+        <button type="button" class="back" onclick={() => ((backup = !backup), (code = ""), (error = ""))}>{backup ? t.useApp : t.useBackup}</button>
+        <button type="button" class="back" onclick={() => ((step = "account"), (backup = false), (code = ""), (error = ""))}>{t.back}</button>
+      {/if}
+    </form>
+
+    <footer class="foot">
+      <p class="tagline">{t.headline}</p>
+      {#if legal.terms || legal.privacy}
+        <nav class="legal" aria-label={t.legal}>
+          {#if legal.terms}<a href={legal.terms} rel="noopener">{t.terms}</a>{/if}
+          {#if legal.privacy}<a href={legal.privacy} rel="noopener">{t.privacy}</a>{/if}
+        </nav>
+      {/if}
+    </footer>
+  </GlassPanel>
+</svelte:element>
 
 <style>
-  /* The page: KTG's night with two glows, and one card in the middle. */
+  /* The page: the portrait's own near black (sampled from its corners), so where the picture ends
+     nothing shows. It is dark in either theme, so the kit's tokens are the dark ones here, with the
+     dim text brighter than the panel's: the labels sit on glass over a picture. */
   .login {
+    color-scheme: dark;
+    --ta-bg: 7 8 14;
+    --ta-surface: 17 19 31;
+    --ta-elevated: 26 29 46;
+    --ta-border: 70 76 112;
+    --ta-muted: 62 66 104;
+    --ta-subtle: 140 146 196;
+    --ta-text: 244 245 255;
+    --ta-text-dim: 208 212 240;
+    --ta-accent: 61 193 234;
+    --ta-accent-hover: 128 216 242;
+    --ta-on-accent: 4 18 28;
+    /* The robot's light: the violet of its eye ring, for focus and hover glows. */
+    --glow: 168 102 255;
+    /* The gap around the pane, and the room inside it. */
+    --edge: clamp(0.75rem, 1.6vw, 1.5rem);
+    --room: clamp(2rem, 5vw, 5rem);
+    /* Field wells and buttons share one height. */
+    --well: clamp(3.5rem, 7.4vh, 4rem);
+    position: relative;
     min-height: 100dvh;
     display: grid;
-    place-items: center;
-    padding: clamp(0.75rem, 2.5vw, 2rem);
-    background:
-      radial-gradient(50rem 30rem at 15% 10%, rgb(144 69 228 / 0.16), transparent 70%),
-      radial-gradient(46rem 28rem at 90% 95%, rgb(18 120 116 / 0.18), transparent 70%),
-      #090a14;
-  }
-  :global([data-tallao-theme="light"]) .login {
-    background:
-      radial-gradient(50rem 30rem at 15% 10%, rgb(144 69 228 / 0.1), transparent 70%),
-      radial-gradient(46rem 28rem at 90% 95%, rgb(18 120 116 / 0.1), transparent 70%),
-      rgb(var(--ta-bg));
-  }
-  .card {
-    width: min(78rem, 100%);
-    min-height: min(48rem, calc(100dvh - 4rem));
-    display: grid;
-    grid-template-columns: minmax(20rem, 0.78fr) minmax(0, 1.22fr);
-    gap: clamp(0.75rem, 1.5vw, 1.25rem);
-    padding: clamp(0.75rem, 1.5vw, 1.25rem);
-    background: rgb(var(--ta-surface) / 0.72);
-    border: 1px solid rgb(var(--ta-border) / 0.8);
-    border-radius: 1.75rem;
-    box-shadow:
-      0 40px 120px -40px rgb(97 137 232 / 0.35),
-      0 0 0 1px rgb(255 255 255 / 0.02) inset;
-    backdrop-filter: blur(18px);
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--edge);
+    overflow: hidden;
+    isolation: isolate;
+    color: #eef0fb;
+    background: #020309;
   }
 
-  /* ── The form ── */
-  .side {
-    display: flex;
-    flex-direction: column;
-    padding: clamp(1rem, 2.5vw, 2.25rem);
+  /* ── The portrait ──
+     Pinned to the window, not the page (on a phone the form scrolls; the robot stays). Sized like
+     object-fit: cover anchored top right, but as a real box, so the eye's light can be placed in
+     the picture's own percentages and stay on the ring at any size. */
+  .stage {
+    --s: max(calc(100vw / 2000), calc(100dvh / 1125));
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: -2;
+    width: calc(var(--s) * 2000);
+    height: calc(var(--s) * 1125);
+    /* The ring's centre and size, in the picture's percentages. */
+    --eye-x: 76.75%;
+    --eye-y: 28.9%;
+    --eye-d: 15%;
+    animation: stage-in 0.3s ease-out both;
   }
+  @keyframes stage-in {
+    from {
+      opacity: 0;
+    }
+  }
+  .stage picture,
+  .stage img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* Parallax: the picture drifts a few pixels against the pointer (the eye's light with it, so it
+     stays on the ring), grown 2% so its edges never show. Only while tilt() is on: a mouse or pen,
+     full effects, no wish for less motion. */
+  .stage {
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .login:global(.ta-tilting) .stage {
+    transform: translate(calc(var(--ta-tilt-x, 0) * -6px), calc(var(--ta-tilt-y, 0) * -5px)) scale(1.02);
+  }
+  /* A vignette over the picture: the corners sink into the page. */
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(110% 95% at 70% 35%, transparent 55%, rgb(2 3 9 / 0.7));
+  }
+
+  /* The eye: a ring of light laid over the painted one and added to it (screen). */
+  .eye {
+    --eye: var(--glow);
+    position: absolute;
+    left: var(--eye-x);
+    top: var(--eye-y);
+    width: var(--eye-d);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    background: radial-gradient(circle, transparent 38%, rgb(var(--eye) / 0.55) 50%, rgb(var(--eye) / 0.18) 60%, transparent 71%);
+    opacity: 0.4;
+    transition:
+      opacity 0.2s ease-out,
+      scale 0.2s ease-out;
+  }
+  .stage[data-mood="beat"] .eye {
+    opacity: 0.85;
+    scale: 1.04;
+    transition-duration: 0.08s;
+  }
+  .stage[data-mood="error"] .eye {
+    --eye: 255 70 110;
+    opacity: 1;
+    animation: eye-flicker 0.3s steps(2) 2;
+  }
+  .stage[data-mood="in"] .eye {
+    opacity: 1;
+    scale: 1.2;
+    transition-duration: 0.3s;
+  }
+  @keyframes eye-flicker {
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  /* A soft light that follows the pointer across the picture. */
+  .spot {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(34rem 28rem at calc(70% + var(--ta-tilt-x, 0) * 26%) calc(38% + var(--ta-tilt-y, 0) * 26%), rgb(var(--glow) / 0.1), transparent 70%);
+    mix-blend-mode: screen;
+  }
+
+  /* ── The pane: full height, about half the width ── */
+  .login :global(.pane) {
+    position: relative;
+    z-index: 1;
+    width: clamp(30rem, 46vw, 46rem);
+    min-height: calc(100dvh - 2 * var(--edge));
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 2rem;
+    padding: clamp(1.75rem, 3.2vw, 3rem) var(--room);
+    border-radius: 2rem;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 30px 80px rgb(0 0 0 / 0.45);
+    animation: pane-in 0.3s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes pane-in {
+    from {
+      opacity: 0;
+      translate: -14px 0;
+    }
+  }
+
+  /* ── Depth: the pane leans a little toward the pointer (transform; its entrance uses translate,
+     so the two never fight). ── */
+  .login {
+    perspective: 1600px;
+  }
+  .login:global(.ta-tilting) :global(.pane) {
+    transform: rotateY(calc(var(--ta-tilt-x, 0) * 2.5deg)) rotateX(calc(var(--ta-tilt-y, 0) * -1.8deg));
+  }
+
+  /* An iridescent edge around the glass: KTG's cyan, the eye's violet and a touch of crimson. */
+  @property --rim-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+  }
+  .rim {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--rim-angle),
+      rgb(61 193 234 / 0) 0deg,
+      rgb(61 193 234 / 0.8) 50deg,
+      rgb(var(--glow) / 0.85) 110deg,
+      rgb(240 82 122 / 0.5) 150deg,
+      rgb(61 193 234 / 0) 200deg,
+      rgb(97 137 232 / 0.55) 290deg,
+      rgb(61 193 234 / 0) 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.7;
+  }
+
+  /* The only idle motion: the eye breathes and the rim turns. Full effects, no wish for less. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(:root:not([data-ktg-fx="reduced"]):not([data-ktg-fx="off"])) .stage:not([data-mood]) .eye,
+    :global(:root:not([data-ktg-fx="reduced"]):not([data-ktg-fx="off"])) .stage[data-mood=""] .eye {
+      animation: eye-breathe 4.5s ease-in-out infinite alternate;
+    }
+    :global(:root:not([data-ktg-fx="reduced"]):not([data-ktg-fx="off"])) .rim {
+      animation: rim-turn 14s linear infinite;
+    }
+  }
+  @keyframes eye-breathe {
+    from {
+      opacity: 0.25;
+    }
+    to {
+      opacity: 0.6;
+    }
+  }
+  @keyframes rim-turn {
+    to {
+      --rim-angle: 360deg;
+    }
+  }
+
   .brand {
+    justify-self: start;
     display: inline-flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.75rem;
     color: inherit;
     text-decoration: none;
   }
+  .brand:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+    border-radius: 0.5rem;
+  }
   .word {
     font-family: var(--k-font-display);
-    font-size: 1.375rem;
+    font-size: 1.5rem;
     font-weight: 800;
     letter-spacing: -0.01em;
   }
@@ -239,62 +548,221 @@
     background-clip: text;
     color: transparent;
   }
-  .form {
+  .foot {
     display: grid;
-    gap: 1.125rem;
+    gap: 0.375rem;
+  }
+  .tagline {
+    margin: 0;
+    font-size: 0.875rem;
+    color: rgb(214 218 245 / 0.72);
+  }
+  .legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+  .legal a {
+    font-size: 0.875rem;
+    color: rgb(var(--ta-text-dim));
+    text-underline-offset: 3px;
+  }
+  .legal a:hover {
+    color: #fff;
+  }
+  .legal a:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  /* The form, centred in the pane's height, as wide as reads well. */
+  .form {
+    align-self: center;
+    display: grid;
+    gap: clamp(1rem, 2.4vh, 1.375rem);
     width: 100%;
-    max-width: 24rem;
-    margin: auto;
-    padding: 2rem 0;
+    max-width: 34rem;
+  }
+  .step,
+  .staff-fields {
+    display: grid;
+    gap: clamp(1rem, 2.4vh, 1.375rem);
   }
   .form header {
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.25rem;
   }
   h1 {
     margin: 0;
     font-family: var(--k-font-display);
-    font-size: clamp(2.25rem, 3.4vw, 3rem);
-    font-weight: 800;
-    line-height: 1;
+    font-size: clamp(2.5rem, 4vw, 3.75rem);
+    font-weight: 600;
+    line-height: 1.04;
     letter-spacing: -0.03em;
   }
   .form header p {
-    margin: 0.75rem 0 0;
+    margin: 0.875rem 0 0;
+    font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
+    line-height: 1.5;
     color: rgb(var(--ta-text-dim));
   }
-  /* Larger fields than the panel's: the sign-in is the one place to slow down. */
-  .form :global(.ta-input),
-  .form :global(.ta-password input) {
-    min-height: 3rem;
-    font-size: 0.9375rem;
+  .form :global(.ta-checkbox) {
+    font-size: 1rem;
   }
 
+  /* A mistake: the form shakes once, small and quick. */
+  .form.shaking {
+    animation: form-shake 0.28s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+  @keyframes form-shake {
+    20%,
+    60% {
+      translate: -6px 0;
+    }
+    40%,
+    80% {
+      translate: 6px 0;
+    }
+  }
+
+  /* ── Wells: a shade lighter than the glass, a clear edge, and the eye's glow on focus ── */
+  .form :global(.ta-input),
+  .form :global(.ta-password input) {
+    min-height: var(--well);
+    padding-inline: 1.125rem;
+    font-size: 1.125rem;
+    color: #fff;
+    background: rgb(22 24 38 / 0.9);
+    border-color: rgb(255 255 255 / 0.2);
+    border-radius: 1rem;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.2s,
+      background-color 0.2s;
+  }
+  .form :global(.ta-input:hover),
+  .form :global(.ta-password input:hover) {
+    border-color: rgb(255 255 255 / 0.36);
+  }
+  /* A white edge and a violet halo: the field being typed in must be plain to see. */
+  .form :global(.ta-input:focus),
+  .form :global(.ta-password input:focus) {
+    background: rgb(26 28 46 / 0.96);
+    border-color: #fff;
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px rgb(var(--glow) / 0.28), 0 0 28px rgb(var(--glow) / 0.35);
+  }
+  .form :global(.ta-field--error input),
+  .form:global(.shaking) :global(input[aria-invalid="true"]) {
+    border-color: rgb(255 110 140);
+  }
+
+  /* ── Floating labels: the label rests in the well like a placeholder and rises to its top edge
+     once the field has focus or text. It stays the field's real <label>. ── */
+  .form :global(.float-field) {
+    position: relative;
+    gap: 0;
+  }
+  .form :global(.float-field .ta-field-label) {
+    position: absolute;
+    z-index: 1;
+    left: 1.1875rem;
+    top: calc(var(--well) / 2);
+    translate: 0 -50%;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1;
+    color: rgb(var(--ta-text-dim));
+    pointer-events: none;
+    transition:
+      top 0.18s ease-out,
+      font-size 0.18s ease-out,
+      color 0.18s;
+  }
+  .form :global(.float-field:has(input:focus) .ta-field-label),
+  .form :global(.float-field:has(input:not(:placeholder-shown)) .ta-field-label) {
+    top: 0.8125rem;
+    translate: 0 0;
+    font-size: 0.875rem;
+  }
+  .form :global(.float-field:has(input:focus) .ta-field-label) {
+    color: #fff;
+  }
+  /* The text sits low in the well, under the risen label. */
+  .form :global(.float-field .ta-input),
+  .form :global(.float-field .ta-password input) {
+    padding-top: 1.375rem;
+    padding-bottom: 0.375rem;
+  }
+  .form :global(.float-field input::placeholder) {
+    color: transparent;
+  }
+
+  /* ── Buttons: a lift of one pixel and a glow on hover, a press on click ── */
+  .discord,
+  .form :global(.submit) {
+    transition:
+      background-color 0.15s,
+      box-shadow 0.2s,
+      translate 0.15s;
+  }
   .discord {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.625rem;
-    min-height: 3rem;
+    min-height: var(--well);
+    font-size: 1.125rem;
     font-weight: 600;
     color: #fff;
     text-decoration: none;
     background: #5865f2;
-    border-radius: 999px;
-    transition: background-color 0.15s;
+    border-radius: 1rem;
+    box-shadow: 0 10px 30px rgb(88 101 242 / 0.3);
+  }
+  /* The demo's stand-in is a button: same look as the hosted link. */
+  button.discord {
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  button.discord:disabled,
+  .discord.leaving {
+    cursor: progress;
   }
   .discord:hover {
-    background: #4752c4;
+    background: #4f5bea;
+    box-shadow: 0 14px 36px rgb(88 101 242 / 0.48);
+    translate: 0 -1px;
+  }
+  .discord:active {
+    translate: 0 1px;
   }
   .discord:focus-visible {
-    outline: 2px solid rgb(var(--ta-accent));
+    outline: 2px solid #fff;
     outline-offset: 2px;
+  }
+  /* The Discord button's wait: a ring in place of the mark. */
+  .spin {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2.5px solid rgb(255 255 255 / 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      rotate: 1turn;
+    }
   }
   .or {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    margin: 0.25rem 0;
-    font-size: 0.8125rem;
+    margin: 0.125rem 0;
+    font-size: 0.9375rem;
     color: rgb(var(--ta-text-dim));
   }
   .or::before,
@@ -302,239 +770,152 @@
     content: "";
     flex: 1;
     height: 1px;
-    background: rgb(var(--ta-border));
+    background: rgb(255 255 255 / 0.14);
   }
 
-  /* The one bright thing on the form: a pill in the brand gradient with its own glow. */
-  .go {
-    position: relative;
-    margin-top: 0.5rem;
-  }
-  .go::before {
-    content: "";
-    position: absolute;
-    inset: 35% 8% -35%;
-    background: var(--k-brand);
-    filter: blur(24px);
-    opacity: 0.55;
-    pointer-events: none;
-  }
-  .go :global(.submit) {
-    position: relative;
+  /* One plain, bright action: white on the dark glass. */
+  .form :global(.submit) {
     width: 100%;
-    min-height: 3.25rem;
-    gap: 0.625rem;
-    font-size: 1rem;
-    font-weight: 700;
-    color: #fff;
+    min-height: var(--well);
+    margin-top: 0.25rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #0a0b12;
+    background: #f4f5fb;
     border: 0;
-    border-radius: 999px;
-    background: var(--k-brand);
+    border-radius: 1rem;
   }
-  .go :global(.submit:hover:not(:disabled)) {
-    filter: brightness(1.08);
+  .form :global(.submit:hover:not(:disabled)) {
+    background: #fff;
+    box-shadow: 0 0 32px rgb(var(--glow) / 0.45);
+    translate: 0 -1px;
+  }
+  .form :global(.submit:active:not(:disabled)) {
+    translate: 0 1px;
+  }
+  .form :global(.submit:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
   }
   .back {
     justify-self: start;
+    min-height: 2.75rem;
     padding: 0;
     font: inherit;
-    font-size: 0.875rem;
-    color: rgb(var(--ta-accent));
+    font-size: 1rem;
+    color: #f3f4fb;
     background: none;
     border: 0;
+    text-decoration: underline;
+    text-decoration-color: rgb(255 255 255 / 0.4);
+    text-underline-offset: 4px;
     cursor: pointer;
+    transition: text-decoration-color 0.15s;
   }
   .back:hover {
-    text-decoration: underline;
+    text-decoration-color: #fff;
   }
-  .demo {
-    margin: 0;
-    font-size: 0.8125rem;
+  .back:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+    border-radius: 0.25rem;
+  }
+  .first {
+    margin: -0.25rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
     color: rgb(var(--ta-text-dim));
   }
-
-  /* ── The robot's panel ── */
-  .scene {
-    position: relative;
-    min-height: 36rem;
-    overflow: hidden;
-    border-radius: 1.25rem;
-    border: 1px solid rgb(255 255 255 / 0.07);
-    background: linear-gradient(180deg, #1c1745 0%, #0d0e1d 60%, #0b2628 100%);
-    isolation: isolate;
-  }
-  .scene :global(.robot) {
-    position: absolute;
-    inset: 0;
-  }
-
-  .chips {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    pointer-events: none;
-  }
-  .chips :global(.chip) {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.625rem 0.875rem 0.625rem 0.625rem;
-    color: #eef0ff;
-    border-radius: 1rem;
-    opacity: 0;
-    animation:
-      chip-in 0.7s var(--delay) cubic-bezier(0.2, 0.8, 0.2, 1) forwards,
-      chip-float 6s calc(var(--delay) + 0.7s) ease-in-out infinite;
-  }
-  .chips :global(.chip-0) {
-    top: 9%;
-    right: 6%;
-  }
-  .chips :global(.chip-1) {
-    top: 38%;
-    left: 5%;
-  }
-  .chips :global(.chip-2) {
-    top: 52%;
-    right: 5%;
-    animation-duration: 0.7s, 7s;
-  }
-  .chip-icon {
+  /* The staff's door, folded: a quiet link and who it is for. */
+  .staff {
     display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.625rem;
-    color: #fff;
-    background: var(--k-brand);
-  }
-  .chip-text {
-    display: grid;
-    line-height: 1.25;
-  }
-  .chip-text strong {
-    font-family: var(--k-font-display);
-    font-size: 0.9375rem;
-  }
-  .chip-text span {
-    font-size: 0.75rem;
-    color: rgb(214 218 245 / 0.75);
-  }
-  @keyframes chip-in {
-    from {
-      opacity: 0;
-      transform: translateY(12px) scale(0.96);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes chip-float {
-    50% {
-      transform: translateY(-6px);
-    }
-  }
-
-  /* The headline on frosted glass over the robot's chest (reference: a glass band at the foot). */
-  .scene :global(.band) {
-    position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 0.75rem;
-    z-index: 2;
-    padding: clamp(1rem, 2.2vw, 1.75rem) clamp(1.25rem, 2.6vw, 2.25rem) 1rem;
-    border-radius: 1.125rem;
-  }
-  .headline {
-    margin: 0;
-    font-family: var(--k-font-display);
-    font-size: clamp(2rem, 3.8vw, 3.5rem);
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.03em;
-    color: #f5f6ff;
-    text-wrap: balance;
-  }
-  .sub {
-    margin: 0.75rem 0 0;
-    max-width: 46ch;
-    color: rgb(214 218 245 / 0.8);
-    line-height: 1.5;
-  }
-  .status {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 1rem 0 0;
-    padding-top: 0.75rem;
-    font-size: 0.75rem;
-    color: rgb(214 218 245 / 0.6);
-    border-top: 1px solid rgb(255 255 255 / 0.08);
-  }
-  .secure {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    color: #3ddbb4;
-  }
-  .dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 8px currentColor;
+    justify-items: start;
+    gap: 0.125rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .chips :global(.chip) {
-      opacity: 1;
+    .login :global(.pane),
+    .stage,
+    .form.shaking {
       animation: none;
+      transition: none;
     }
   }
 
-  @media (max-width: 960px) {
+  /* A short window: the pane stays full height, its gaps shrink, the line at its foot goes. */
+  @media (min-aspect-ratio: 21/20) and (max-height: 720px) {
+    .login :global(.pane) {
+      gap: 1rem;
+      padding-block: 1.5rem;
+    }
+    h1 {
+      font-size: clamp(2.25rem, 3.4vw, 3rem);
+    }
+    .tagline {
+      display: none;
+    }
+  }
+
+  /* A tall screen: the other portrait (the robot facing right), its head and shoulders in a band
+     above, the glass edge to edge below it. The picture is sized from the band's height so the
+     head fits whatever the width, and centred on the robot, not on the picture. */
+  @media (max-aspect-ratio: 21/20) {
+    .login:global(.ta-tilting) :global(.pane),
+    .login:global(.ta-tilting) .stage {
+      transform: none;
+    }
     .login {
+      --band: max(34dvh, 14rem);
+      --room: clamp(1.5rem, 6vw, 3rem);
+      align-items: end;
       padding: 0;
-      place-items: stretch;
     }
-    .card {
-      grid-template-columns: 1fr;
-      border-radius: 0;
-      border: 0;
-      min-height: 100dvh;
+    /* The form open (staff fields, second factor): the robot's band gives the glass its room, so
+       "Entrar" stays on screen above the keyboard. */
+    .login.opened {
+      --band: max(14dvh, 6.5rem);
     }
-    .scene {
-      order: -1;
+    .stage {
+      --h: calc(var(--band) * 1.75);
+      right: auto;
+      height: var(--h);
+      width: calc(var(--h) * 16 / 9);
+      /* The robot's centre is at 26% of the picture's width. */
+      left: calc(50vw - var(--h) * 16 / 9 * 0.26);
+      --eye-x: 27%;
+      --eye-y: 17.8%;
+      --eye-d: 13%;
+      -webkit-mask: radial-gradient(60% 75% at 27% 30%, #000 55%, transparent 100%);
+      mask: radial-gradient(60% 75% at 27% 30%, #000 55%, transparent 100%);
+    }
+    .stage::after {
+      display: none;
+    }
+    .login :global(.pane) {
+      width: 100%;
       min-height: 0;
-      height: 52dvh;
-    }
-    .chips :global(.chip-1) {
-      display: none;
-    }
-    .scene :global(.band) {
-      padding: 0.875rem 1rem;
-    }
-    .status {
-      display: none;
-    }
-    .sub {
-      font-size: 0.875rem;
-    }
-    .brand {
-      display: none;
-    }
-    .side {
-      padding: 0.5rem 0.75rem 1rem;
+      margin-top: var(--band);
+      gap: 1.5rem;
+      padding-block: 1.75rem 2rem;
+      border-radius: 2rem 2rem 0 0;
+      animation-name: pane-up;
+      transition: margin-top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     .form {
+      align-self: start;
       max-width: none;
-      margin: 0;
-      padding: 0.5rem 0 1.5rem;
+    }
+    h1 {
+      font-size: clamp(2.25rem, 9vw, 3rem);
+    }
+    .tagline {
+      display: none;
+    }
+  }
+  @keyframes pane-up {
+    from {
+      opacity: 0;
+      translate: 0 16px;
     }
   }
 </style>

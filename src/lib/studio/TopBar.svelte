@@ -10,7 +10,20 @@
 
   import type { Studio } from "./state.svelte";
 
-  let { studio, onPublish, backHref, backLabel }: { studio: Studio; onPublish: () => void; backHref: string; backLabel: string } = $props();
+  let {
+    studio,
+    onPublish,
+    backHref,
+    backLabel,
+    canLeave = () => Promise.resolve(true),
+  }: {
+    studio: Studio;
+    onPublish: () => void;
+    backHref: string;
+    backLabel: string;
+    /** Whether unsaved changes may be dropped (another bot replaces them in place). */
+    canLeave?: () => Promise<boolean>;
+  } = $props();
   const t = $derived(studio.t);
 
   async function save() {
@@ -28,6 +41,11 @@
     } catch (e) {
       toast.error(messageOf(e));
     }
+  }
+
+  // Another bot (opened, new or from a template) replaces the open one's unsaved changes.
+  async function swap(action: () => Promise<void>) {
+    if (await canLeave()) await run(action);
   }
 
   const problems = $derived(studio.problems.length);
@@ -48,13 +66,13 @@
     {/snippet}
     <MenuLabel>{t.blueprints}</MenuLabel>
     {#each studio.bots as b (b.id)}
-      <MenuItem checkType="radio" checked={b.id === studio.bot?.id} onSelect={() => run(() => studio.open(b.id))}>{b.name}</MenuItem>
+      <MenuItem checkType="radio" checked={b.id === studio.bot?.id} onSelect={() => b.id !== studio.bot?.id && swap(() => studio.open(b.id))}>{b.name}</MenuItem>
     {/each}
     <MenuSeparator />
-    <MenuItem onSelect={() => run(() => studio.newBot(`Bot ${studio.bots.length + 1}`))}>{t.newBlank}</MenuItem>
+    <MenuItem onSelect={() => swap(() => studio.newBot(`Bot ${studio.bots.length + 1}`))}>{t.newBlank}</MenuItem>
     <MenuLabel>{t.fromTemplate}</MenuLabel>
     {#each studio.templates as tpl (tpl.id)}
-      <MenuItem onSelect={() => run(() => studio.fromTemplate(tpl.id))}>{tpl.name}</MenuItem>
+      <MenuItem onSelect={() => swap(() => studio.fromTemplate(tpl.id))}>{tpl.name}</MenuItem>
     {/each}
   </DropdownMenu>
 
@@ -82,7 +100,7 @@
       <Icon name="play" size={15} class="play" />
       <span class="wide-only">{studio.running ? t.simulating : t.simulate}</span>
     </Button>
-    <Button variant="ghost" onclick={save} disabled={!studio.dirty} loading={studio.saving} title={`${t.keys.save} (Ctrl+S)`}>
+    <Button variant="ghost" class={studio.dirty ? "" : "save-clean"} onclick={save} disabled={!studio.dirty} loading={studio.saving} title={`${t.keys.save} (Ctrl+S)`}>
       {t.save}
       <Kbd keys={["Mod", "S"]} size="sm" />
     </Button>
@@ -99,8 +117,9 @@
     padding: 0 0.875rem 0 1rem;
     min-width: 0;
     border-bottom: 1px solid rgb(var(--ta-border));
-    background: rgb(var(--ta-surface) / 0.72);
-    backdrop-filter: blur(12px);
+    background: var(--k-float-bg, rgb(var(--ta-surface) / 0.72));
+    -webkit-backdrop-filter: var(--k-float-blur, blur(12px));
+    backdrop-filter: var(--k-float-blur, blur(12px));
   }
   .back {
     display: inline-flex;
@@ -198,9 +217,15 @@
       gap: 0.375rem;
       padding: 0 0.5rem;
     }
+    /* The bot's name takes what the buttons leave: a disabled Save steps aside until there is
+       something to save. */
     .bot {
-      max-width: 9rem;
+      flex: 1 1 auto;
+      max-width: none;
       padding: 0 0.375rem;
+    }
+    .actions :global(.save-clean) {
+      display: none;
     }
     .wide-only,
     .status {

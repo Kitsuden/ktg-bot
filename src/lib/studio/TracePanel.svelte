@@ -28,7 +28,7 @@
         title: `${i + 1}. ${info?.label ?? step.do}`,
         status: line ? STATUS[line.outcome] : "pending",
         meta: line?.vars?.length ? t.replay.valueCount(line.vars.length) : undefined,
-        detail: line ? (line.note || summarize(step, info)) : t.notReached,
+        detail: line ? (line.note || summarize(step, info, studio.words)) : t.notReached,
       };
     })
   );
@@ -60,6 +60,7 @@
       {#snippet details(task)}
         {@const line = trace.find((l) => String(l.index) === task.id)}
         <p class="note">{task.detail}</p>
+        {#if line?.output}<blockquote class="out"><span>{t.replay.output}</span>{line.output}</blockquote>{/if}
         {#if line?.vars?.length}
           <DiffView changes={line.vars.map((v) => ({ field: v.name, label: `var.${v.name}`, before: v.before, after: v.after }))} compact format={(v) => show(v)} ariaLabel={t.replay.values} />
         {:else if line}
@@ -97,6 +98,22 @@
     min-width: 7.5rem;
     text-align: center;
     font-size: 0.875rem;
+  }
+  .out {
+    margin: 0 0 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-left: 2px solid rgb(var(--ta-accent));
+    background: rgb(var(--ta-surface) / 0.6);
+    color: rgb(var(--ta-text));
+    font-size: 0.875rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .out span {
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.75rem;
+    color: rgb(var(--ta-text-dim));
   }
   .note {
     margin: 0 0 0.375rem;

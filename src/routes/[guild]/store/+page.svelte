@@ -3,17 +3,19 @@
   edge, its price and stock. New and edited items open in a side sheet with a form.
 -->
 <script lang="ts">
-  import { Alert, Badge, Button, ConfirmDialog, DropdownMenu, Icon, MenuItem, SchemaForm, Sheet, Skeleton, toast, type JsonSchema } from "tallao";
+  import { Alert, Badge, Button, ConfirmDialog, DropdownMenu, Icon, MenuItem, SchemaForm, Sheet, Skeleton, TiltCard, toast, type JsonSchema } from "tallao";
 
   import { messageOf } from "#lib/dc/api.ts";
   import { ITEM_KINDS, ITEM_RARITIES, type Item, type ItemIn } from "#lib/dc/types.ts";
   import { useKtg } from "#lib/ktg/app.svelte.ts";
+  import { fx } from "#lib/ktg/fx.svelte.ts";
   import { dress } from "#lib/ktg/schema.ts";
 
   const app = useKtg();
   const t = app.t;
   const s = t.store;
-  const num = new Intl.NumberFormat(app.locale);
+  // Spanish groups only from 10 000 by default (CLDR): "8420" beside "15.900" in one column.
+  const num = new Intl.NumberFormat(app.locale, { useGrouping: "always" });
 
   let items = $state<Item[] | null>(null);
   let editing = $state<Record<string, unknown> | null>(null);
@@ -112,7 +114,6 @@
 <header class="k-page-head">
   <div>
     <h1>{s.title}</h1>
-    <p>{s.lead}</p>
   </div>
   <Button variant="primary" onclick={() => edit()}><Icon name="plus" size={16} />{s.new}</Button>
 </header>
@@ -129,13 +130,26 @@
 {:else if !items.length}
   <p class="note">{s.empty}</p>
 {:else}
-  <ul class="grid">
+  <ul class="grid k-stagger">
     {#each items as it (it.id)}
-      <li class="item k-cut" data-rarity={it.rarity} class:hidden={!it.enabled}>
-        <div class="top">
-          <span class="emoji" aria-hidden="true">{it.emoji || "◆"}</span>
-          <DropdownMenu label={it.name} placement="bottom-end">
-            {#snippet trigger(props)}<button {...props} type="button" class="more" aria-label={it.name}><Icon name="more" size={18} strokeWidth={3} /></button>{/snippet}
+      <li class="slot">
+        <!-- The tilt is an effect of its own: only at the full level. -->
+        {#if fx.ambient}
+          <TiltCard class="tilt" max={6}>{@render card(it)}</TiltCard>
+        {:else}
+          {@render card(it)}
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+{#snippet card(it: Item)}
+  <div class="item k-cut ta-cut ta-lock" data-rarity={it.rarity} class:hidden={!it.enabled}>
+    <div class="top">
+      <span class="emoji" aria-hidden="true">{it.emoji || "◆"}</span>
+      <DropdownMenu label={it.name} placement="bottom-end">
+        {#snippet trigger(props)}<button {...props} type="button" class="more" aria-label={it.name}><Icon name="more" size={18} strokeWidth={3} /></button>{/snippet}
             <MenuItem onSelect={() => edit(it)}>{t.edit}</MenuItem>
             <MenuItem variant="danger" onSelect={() => (removing = it)}>{t.delete}</MenuItem>
           </DropdownMenu>
@@ -148,10 +162,8 @@
           <span class="meta">{s.sold(it.sold)} · {s.stock(it.stock)}</span>
           {#if !it.enabled}<Badge size="sm">{s.off}</Badge>{/if}
         </div>
-      </li>
-    {/each}
-  </ul>
-{/if}
+      </div>
+{/snippet}
 
 <Sheet bind:open side="right" title={editingId ? s.editTitle : s.newTitle} closeLabel={t.close} size="md">
   {#if editing}
@@ -172,6 +184,15 @@
 />
 
 <style>
+  /* The link after the notice: its own 28 px line, as wide as its words. */
+  .setup {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 1.75rem;
+    margin-left: 0.25rem;
+    font-weight: 600;
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
@@ -180,14 +201,53 @@
     padding: 0;
     list-style: none;
   }
+  .slot {
+    display: grid;
+  }
+  /* The tilt's face carries the card as it is: no frame or fill of its own, and the glow may spill. */
+  .slot :global(.tilt > .ta-tilt-face) {
+    overflow: visible;
+    background: none;
+    border: 0;
+  }
   .item {
     --tone: var(--ta-text-dim);
+    height: 100%;
+    box-sizing: border-box;
     --k-edge: var(--tone);
     display: flex;
     flex-direction: column;
     gap: 0.375rem;
     padding: 1rem 1.125rem 1.125rem;
     background: linear-gradient(170deg, rgb(var(--tone) / 0.12), rgb(var(--ta-surface)) 50%);
+    /* At rest the glow is there at zero, so hover only turns it up. */
+    box-shadow:
+      var(--k-glass-shine),
+      inset 0 0 0 1px rgb(var(--tone) / 0),
+      inset 0 0 2.5rem -0.5rem rgb(var(--tone) / 0),
+      0 0 1.5rem -0.25rem rgb(var(--tone) / 0);
+    transition:
+      box-shadow var(--ta-duration-slow, 240ms) var(--ta-ease-out, ease-out),
+      border-color var(--ta-duration-slow, 240ms) var(--ta-ease-out, ease-out),
+      translate var(--ta-duration-slow, 240ms) var(--ta-ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+  /* Hover (and keyboard focus inside): the card lights up in its rarity's colour and rises. */
+  .item:hover,
+  .item:focus-within {
+    translate: 0 -3px;
+    box-shadow:
+      var(--k-glass-shine),
+      inset 0 0 0 1px rgb(var(--tone) / 0.35),
+      inset 0 0 2.5rem -0.5rem rgb(var(--tone) / 0.4),
+      0 0 1.75rem -0.25rem rgb(var(--tone) / 0.65);
+  }
+  .item:hover .emoji,
+  .item:focus-within .emoji {
+    scale: 1.12;
+    filter: drop-shadow(0 0 16px rgb(var(--tone) / 0.95));
+  }
+  .item:hover .rarity {
+    filter: brightness(1.2);
   }
   .item[data-rarity="uncommon"] {
     --tone: var(--ta-success);
@@ -195,8 +255,9 @@
   .item[data-rarity="rare"] {
     --tone: var(--ta-accent);
   }
+  /* The second accent, not a chart series: the series' pink read 2.5:1 on white. */
   .item[data-rarity="epic"] {
-    --tone: var(--ta-series-5);
+    --tone: var(--ta-accent-2);
   }
   .item[data-rarity="legendary"] {
     --tone: var(--ta-warning);
@@ -213,6 +274,24 @@
     font-size: 2rem;
     line-height: 1;
     filter: drop-shadow(0 0 10px rgb(var(--tone) / 0.6));
+    transition:
+      scale var(--ta-duration-slow, 240ms) var(--ta-ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+      filter var(--ta-duration-slow, 240ms) var(--ta-ease-out, ease-out);
+  }
+  /* Reduced motion: the light stays, the card and the emoji do not move. */
+  @media (prefers-reduced-motion: reduce) {
+    :global(:root:not([data-tallao-motion="full"], [data-tallao-motion="calm"])) .item {
+      translate: none;
+    }
+    :global(:root:not([data-tallao-motion="full"], [data-tallao-motion="calm"])) .item .emoji {
+      scale: none;
+    }
+  }
+  :global([data-tallao-motion="reduce"]) .item,
+  :global([data-tallao-motion="reduce"]) .item .emoji {
+    translate: none;
+    scale: none;
+    transition: none;
   }
   h2 {
     font-size: 1.0625rem;

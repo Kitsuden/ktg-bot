@@ -73,7 +73,6 @@
 <header class="k-page-head">
   <div>
     <h1>{t.modules.title}</h1>
-    <p>{t.modules.lead}</p>
   </div>
   <div class="tools">
     <SearchInput bind:value={query} placeholder={t.modules.search} ariaLabel={t.modules.search} />
@@ -112,7 +111,7 @@
               <h2 id={`g-${g.id}`}>{t.modules.groups[g.id]}</h2>
               <span class="k-readout count">{t.modules.count(g.on, g.all.length)}</span>
             </div>
-            <div class="grid">
+            <div class="grid k-stagger">
               {#each g.shown as m (m.id)}<ModuleCard module={m} />{/each}
             </div>
           </section>

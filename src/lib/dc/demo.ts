@@ -20,17 +20,17 @@ export const DEMO_DEFINITION: Definition = {
   commands: [
     {
       name: "daily",
-      description: "Claim your daily coins",
+      description: "Reclama tus monedas del día",
       steps: [
-        { do: "cooldown", seconds: 86400, per: "user", message: "Come back in {{cooldown.left}}." },
+        { do: "cooldown", seconds: 86400, per: "user", message: "Vuelve en {{cooldown.left}}." },
         { do: "wallet_add", currency: "coins", amount: 100, saveAs: "balance" },
-        { do: "reply", content: "+100 coins, {{user.mention}}. You have {{var.balance|number}} now." },
+        { do: "reply", content: "+100 monedas, {{user.mention}}. Ahora tienes {{var.balance|number}}." },
         { do: "item_add", item: "badge-streak", quantity: 1, if: { left: "{{var.balance}}", op: "gte", right: "5000" } },
       ],
     },
     {
       name: "rank",
-      description: "Show your level card",
+      description: "Muestra tu tarjeta de nivel",
       steps: [
         { do: "cooldown", seconds: 10, per: "user" },
         { do: "card", kind: "rank" },
@@ -38,23 +38,23 @@ export const DEMO_DEFINITION: Definition = {
     },
     {
       name: "lfg",
-      description: "Look for a group",
-      options: [{ name: "game", description: "Which game", type: "string", required: true }],
+      description: "Busca grupo",
+      options: [{ name: "game", description: "Qué juego", type: "string", required: true }],
       steps: [
         {
           do: "send_message",
           channelId: "$channel",
-          content: "{{user.mention}} is looking for a group in **{{option.game}}**. Press Join to play.",
+          content: "{{user.mention}} busca grupo en **{{option.game}}**. Pulsa Unirme para jugar.",
         },
-        { do: "reply", content: "Posted. Good luck out there.", ephemeral: true },
+        { do: "reply", content: "Publicado. Suerte en la partida.", ephemeral: true },
       ],
     },
   ],
   panels: [
     {
       id: "mains",
-      content: "Pick the games you play. Press again to remove the role.",
-      embeds: [{ title: "Your games", description: "Roles open the matching channels.", color: 0x4fd8eb }],
+      content: "Elige los juegos que juegas. Pulsa otra vez para quitarte el rol.",
+      embeds: [{ title: "Tus juegos", description: "Cada rol abre los canales de su juego.", color: 0x4fd8eb }],
       components: [
         [
           { type: "button", id: "tekken", label: "Tekken 8", style: "primary", steps: [{ do: "toggle_role", roleId: ROLE_TEKKEN, saveAs: "change" }, { do: "reply", content: "Tekken 8: {{var.change}}", ephemeral: true }] },
@@ -67,11 +67,11 @@ export const DEMO_DEFINITION: Definition = {
   modals: [
     {
       id: "feedback",
-      title: "How was the event?",
-      inputs: [{ id: "text", label: "Your feedback", style: "paragraph", required: true }],
+      title: "¿Qué tal el evento?",
+      inputs: [{ id: "text", label: "Tu opinión", style: "paragraph", required: true }],
       steps: [
-        { do: "send_message", channelId: CHANNEL, content: "New feedback from {{user.name}}: {{input.text}}" },
-        { do: "reply", content: "Thanks, we read every answer.", ephemeral: true },
+        { do: "send_message", channelId: CHANNEL, content: "Nueva opinión de {{user.name}}: {{input.text}}" },
+        { do: "reply", content: "Gracias, leemos todas las respuestas.", ephemeral: true },
       ],
     },
   ],
@@ -82,7 +82,7 @@ export const DEMO_DEFINITION: Definition = {
         {
           do: "send_message",
           channelId: CHANNEL,
-          embeds: [{ title: "Welcome to {{server.name}}", description: "{{user.mention}}, pick your games in #roles and say hi.", color: 0xa68bff }],
+          embeds: [{ title: "Te damos la bienvenida a {{server.name}}", description: "{{user.mention}}, elige tus juegos en #roles y saluda.", color: 0xa68bff }],
         },
         { do: "wallet_add", currency: "coins", amount: 250, saveAs: "balance" },
       ],
@@ -90,7 +90,7 @@ export const DEMO_DEFINITION: Definition = {
     {
       on: "schedule",
       schedule: { at: "19:00", days: ["fri"], timezone: "America/Lima" },
-      steps: [{ do: "send_message", channelId: CHANNEL, content: "Friday lobby opens in one hour. Use /lfg to find a group." }],
+      steps: [{ do: "send_message", channelId: CHANNEL, content: "El lobby del viernes abre en una hora. Usa /lfg para buscar grupo." }],
     },
   ],
 };
@@ -134,6 +134,7 @@ export function demoValidate(def: Definition): Validation {
   (def.triggers ?? []).forEach((t, i) => {
     if (t.on === "schedule" && !t.schedule?.at && !t.schedule?.everyMinutes) problems.push({ path: `triggers.${i}.schedule`, message: "A schedule has `everyMinutes` or `at`, one of the two" });
     if (t.on === "kon_event" && !t.event) problems.push({ path: `triggers.${i}.event`, message: "Which event: <kon>:<event>, e.g. blog:post:published" });
+    if (t.match?.roleId && t.on !== "role_add" && t.on !== "role_remove") problems.push({ path: `triggers.${i}.match`, message: "match.roleId only applies to role_add and role_remove" });
     checkSteps(`triggers.${i}`, t.steps);
   });
   const valid = problems.length === 0;
@@ -157,11 +158,11 @@ function demoGenerate(prompt: string): Definition {
   const p = prompt.toLowerCase();
   const def: Definition = { commands: [], triggers: [] };
   if (/welcome|bienven|join|entra/.test(p))
-    def.triggers!.push({ on: "member_join", steps: [{ do: "send_message", channelId: CHANNEL, content: "Welcome, {{user.mention}}! Read #rules and grab a role." }] });
+    def.triggers!.push({ on: "member_join", steps: [{ do: "send_message", channelId: CHANNEL, content: "¡Hola, {{user.mention}}! Lee #reglas y elige un rol." }] });
   if (/coin|moneda|econom|daily|diari/.test(p))
     def.commands!.push({
       name: "daily",
-      description: "Claim your daily coins",
+      description: "Reclama tus monedas del día",
       steps: [
         { do: "cooldown", seconds: 86400, per: "user" },
         { do: "wallet_add", currency: "coins", amount: 50, saveAs: "balance" },
@@ -171,14 +172,14 @@ function demoGenerate(prompt: string): Definition {
   if (/ticket|soporte|support|help|ayuda/.test(p))
     def.commands!.push({
       name: "ticket",
-      description: "Open a private ticket",
+      description: "Abre un ticket privado",
       steps: [
         { do: "create_thread", name: "ticket-{{user.name}}", private: true, saveAs: "thread" },
-        { do: "reply", content: "Your ticket is open: {{var.thread}}", ephemeral: true },
+        { do: "reply", content: "Tu ticket está abierto: {{var.thread}}", ephemeral: true },
       ],
     });
   if (!def.commands!.length && !def.triggers!.length)
-    def.commands!.push({ name: "hello", description: "Say hello", steps: [{ do: "reply", content: "Hello, {{user.mention}}!", ephemeral: true }] });
+    def.commands!.push({ name: "hello", description: "Saluda", steps: [{ do: "reply", content: "¡Hola, {{user.mention}}!", ephemeral: true }] });
   return def;
 }
 
@@ -224,7 +225,7 @@ function demoEdit(prompt: string, base: Definition): Definition {
     steps.push(
       quoted && !/dm|privado|direct/.test(p)
         ? ({ do: "reply", content: quoted, ephemeral: true } as Step)
-        : ({ do: "dm", content: quoted ?? "Thanks for playing, {{user.name}}! See you tomorrow." } as Step)
+        : ({ do: "dm", content: quoted ?? "¡Gracias por jugar, {{user.name}}! Nos vemos mañana." } as Step)
     );
   }
   return def;
@@ -233,14 +234,14 @@ function demoEdit(prompt: string, base: Definition): Definition {
 export function demoDcApi(): DcApi {
   const t = now();
   const blueprints: Blueprint[] = [
-    { id: "8f0c2a3e-0b5a-4c5e-9d11-7a1f2c3b4d5e", name: "Arena Lab bot", description: "Coins, game roles, LFG and the Friday lobby", status: "draft", revision: 12, definition: clone(DEMO_DEFINITION), createdAt: t, updatedAt: t },
+    { id: "8f0c2a3e-0b5a-4c5e-9d11-7a1f2c3b4d5e", name: "Arena Lab bot", description: "Monedas, roles de juegos, LFG y el lobby del viernes", status: "draft", revision: 12, definition: clone(DEMO_DEFINITION), createdAt: t, updatedAt: t },
     {
       id: "2b9d7c61-4e3a-4f0b-8c2d-5e6f7a8b9c0d",
-      name: "Feedback form",
-      description: "A button that opens a form; answers land in a staff channel",
+      name: "Formulario de opiniones",
+      description: "Un botón que abre un formulario; las respuestas llegan a un canal del staff",
       status: "published",
       revision: 3,
-      definition: { commands: [{ name: "feedback", description: "Tell the staff something", steps: [{ do: "open_modal", modal: "feedback" }] }], modals: clone(DEMO_DEFINITION.modals) },
+      definition: { commands: [{ name: "feedback", description: "Cuéntale algo al staff", steps: [{ do: "open_modal", modal: "feedback" }] }], modals: clone(DEMO_DEFINITION.modals) },
       createdAt: t,
       updatedAt: t,
     },
@@ -250,10 +251,10 @@ export function demoDcApi(): DcApi {
     { id: "900000000000000002", name: "Friday Night Fights", leftAt: null, createdAt: t },
   ];
   const templates: Template[] = [
-    { id: "feedback-form", name: "Feedback form", description: "A form members fill in; answers go to a channel", needs: { kons: [], scopes: [] } },
-    { id: "loot-box", name: "Loot box", description: "Spend coins to open a box with weighted prizes", needs: { kons: [], scopes: [] } },
-    { id: "quiz", name: "Quiz", description: "Questions with buttons; right answers earn XP", needs: { kons: [], scopes: [] } },
-    { id: "broadcast-booth", name: "Broadcast booth", description: "Run a stream's scoreboard from Discord", needs: { kons: ["kon-broadcast"], scopes: ["kon:broadcast:write"] } },
+    { id: "feedback-form", name: "Formulario de opiniones", description: "Un formulario para los miembros; las respuestas van a un canal", needs: { kons: [], scopes: [] } },
+    { id: "loot-box", name: "Caja de botín", description: "Gasta monedas en abrir una caja con premios de distinta rareza", needs: { kons: [], scopes: [] } },
+    { id: "quiz", name: "Trivia", description: "Preguntas con botones; acertar da XP", needs: { kons: [], scopes: [] } },
+    { id: "broadcast-booth", name: "Cabina de transmisión", description: "Maneja el marcador de un stream desde Discord", needs: { kons: ["kon-broadcast"], scopes: ["kon:broadcast:write"] } },
   ];
   const find = (id: string) => {
     const b = blueprints.find((x) => x.id === id);

@@ -1,4 +1,6 @@
-# KTG Bot next to a running Kitsuden (with kon-dc installed).
+# KTG Bot alone, next to a Kitsuden you already run (with kon-dc installed).
+# To start the whole thing (Kitsuden, kon-dc, the gateway and KTG Bot) with one command, use
+# deploy/compose.yml instead.
 #
 # KTG Bot joins Kitsuden's Docker network and forwards /api/dc/* to its API with the person's
 # own session. It holds no key. Start Kitsuden first, then:
@@ -23,6 +25,12 @@ services:
     environment:
       KITSUDEN_API_URL: ${KITSUDEN_API_URL:-http://kitsuden_api:3000}
       ORIGIN: ${ORIGIN:-http://localhost:4410}
+      # The visitor's address behind a proxy (see .env.example); empty reads the socket.
+      ADDRESS_HEADER: ${ADDRESS_HEADER:-}
+      XFF_DEPTH: ${XFF_DEPTH:-1}
+      # The sign-in's legal links (see .env.example); empty shows none.
+      KTG_TERMS_URL: ${KTG_TERMS_URL:-}
+      KTG_PRIVACY_URL: ${KTG_PRIVACY_URL:-}
     ports:
       - "127.0.0.1:${KTG_PORT:-4410}:3000"
     read_only: true
@@ -35,4 +43,4 @@ networks:
   kitsuden:
     external: true
     # The network of your Kitsuden stack (`docker network ls`).
-    name: ${KITSUDEN_NETWORK:-kitsuden_default}
+    name: ${KITSUDEN_NETWORK:-kitsuden_net_prod}

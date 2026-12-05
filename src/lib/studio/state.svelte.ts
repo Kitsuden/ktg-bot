@@ -5,10 +5,11 @@
 
 import { ApiError, messageOf, type DcApi } from "#lib/dc/api.ts";
 import { diffSteps, reviewOf, type StepsDiff } from "#lib/dc/diff.ts";
-import { addPart, entries, getAt, newStep, ownerOf, setAt, simulate, type Section, type Simulation } from "#lib/dc/model.ts";
+import { addPart, entries, getAt, newStep, ownerOf, setAt, simulate, SUMMARY_WORDS, type Section, type Simulation, type SummaryWords } from "#lib/dc/model.ts";
 import type { Blueprint, BlueprintSummary, Definition, Generated, Guild, Problem, Step, StepEntry, Template, Validation } from "#lib/dc/types.ts";
 
 import { COPY, type Copy } from "./copy";
+import { STEP_WORDS_ES } from "./step-words.es.ts";
 
 const snapshot = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -73,9 +74,19 @@ export class Studio {
     return diffSteps(was?.steps ?? [], this.steps);
   });
 
+  /** The words step summaries are written with, in the panel's language. */
+  readonly words: SummaryWords = SUMMARY_WORDS.en;
+
   constructor(api: DcApi, t: Copy) {
     this.api = api;
     this.t = t;
+    this.words = t === COPY.es ? SUMMARY_WORDS.es : SUMMARY_WORDS.en;
+  }
+
+  /** kon-dc names its steps in English: in Spanish the catalog takes STEP_WORDS_ES's. */
+  #localize(catalog: StepEntry[]): StepEntry[] {
+    if (this.t !== COPY.es) return catalog;
+    return catalog.map((s) => (STEP_WORDS_ES[s.do] ? { ...s, ...STEP_WORDS_ES[s.do] } : s));
   }
 
   async start(botId?: string | null) {
@@ -83,7 +94,7 @@ export class Studio {
     try {
       const [bots, catalog, templates] = await Promise.all([this.api.blueprints(), this.api.steps(), this.api.templates()]);
       this.bots = bots;
-      this.catalog = catalog;
+      this.catalog = this.#localize(catalog);
       this.templates = templates;
       this.guilds = await this.api.guilds().catch(() => []);
       const first = bots.find((b) => b.id === botId) ?? bots[0];
@@ -255,7 +266,7 @@ export class Studio {
   async simulate() {
     if (!this.entry || this.running) return;
     this.replay = null;
-    this.sim = simulate(snapshot(this.def), this.entry.key, snapshot(this.steps));
+    this.sim = simulate(snapshot(this.def), this.entry.key, snapshot(this.steps), this.words);
     this.side = "preview";
     const still = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const last = this.sim.trace.at(-1)?.index ?? -1;

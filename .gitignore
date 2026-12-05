@@ -2,7 +2,6 @@ node_modules/
 .svelte-kit/
 build/
 .env
-# Built from a licensed model that may not be redistributed: see the README.
-static/models/*.glb
 .env.*
 !.env.example
+deploy/.kons/

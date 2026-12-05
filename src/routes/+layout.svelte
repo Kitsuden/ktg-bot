@@ -9,12 +9,16 @@
   import "tallao/tokens.css";
   import "tallao/base.css";
   import "#lib/ktg/neon.css";
+  import "#lib/ktg/surface.css";
 
+  import { onNavigate } from "$app/navigation";
   import { Button, es, setLabels, Spinner, Toaster } from "tallao";
 
   import { httpDcApi } from "#lib/dc/api.ts";
+  import { authApi, demoAuthApi } from "#lib/dc/auth.ts";
   import { demoDcApi } from "#lib/dc/demo.ts";
   import { Ktg, provideKtg } from "#lib/ktg/app.svelte.ts";
+  import { fx, inGuild } from "#lib/ktg/fx.svelte.ts";
   import Login from "#lib/ktg/Login.svelte";
   import Logo from "#lib/ktg/Logo.svelte";
 
@@ -26,11 +30,36 @@
   // svelte-ignore state_referenced_locally
   if (data.locale === "es") setLabels(es);
 
+  // The mode and language are fixed for the page's life.
   // svelte-ignore state_referenced_locally
-  const app = new Ktg(data.mode === "live" ? httpDcApi(`${__KTG_BASE__}/api/dc`) : demoDcApi(), data.locale, __KTG_BASE__);
+  const { mode, locale } = data;
+  const live = mode === "live";
+  // A 401 while working brings the sign-in back over the page (Ktg.expired).
+  const app: Ktg = new Ktg(
+    live ? httpDcApi(`${__KTG_BASE__}/api/dc`, fetch, () => app.expired()) : demoDcApi(),
+    live ? authApi(__KTG_BASE__) : demoAuthApi(),
+    locale,
+    __KTG_BASE__,
+  );
   provideKtg(app);
   app.start();
   const t = app.t;
+
+  // Between pages, a same-document View Transition: the page cross-fades while the frame stays
+  // (surface.css names the page `k-page`). Skipped without support, with reduced motion, and
+  // when only the query changes.
+  // Between server pages with every effect on, the server layout flies the page instead.
+  onNavigate((navigation) => {
+    if (!document.startViewTransition || fx.level === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (navigation.from?.url.pathname === navigation.to?.url.pathname) return;
+    if (fx.ambient && inGuild(navigation.from?.route.id) && inGuild(navigation.to?.route.id)) return;
+    return new Promise((resolve) => {
+      document.startViewTransition(async () => {
+        resolve();
+        await navigation.complete;
+      });
+    });
+  });
 </script>
 
 <svelte:head>
@@ -40,11 +69,19 @@
   <meta name="description" content={t.tagline} />
 </svelte:head>
 
-{#if app.load.kind === "ready"}
-  {@render children()}
-{:else if app.load.kind === "signin"}
-  <Login onSignedIn={() => app.start()} />
-{:else}
+<!-- When the session ends while working, the page stays under the sign-in, so nothing typed is lost. -->
+{#if app.load.kind === "ready" || app.sessionEnded}
+  <div class="app" inert={app.load.kind !== "ready"}>{@render children()}</div>
+{/if}
+{#if app.load.kind === "signin"}
+  {#if app.sessionEnded}
+    <div class="reauth" role="dialog" aria-modal="true" aria-label={t.login.title}>
+      <Login onSignedIn={() => app.start()} />
+    </div>
+  {:else}
+    <Login onSignedIn={() => app.start()} />
+  {/if}
+{:else if app.load.kind !== "ready" && !app.sessionEnded}
   <main class="gate">
     <Logo size={64} glow />
     {#if app.load.kind === "loading"}
@@ -59,6 +96,15 @@
 <Toaster />
 
 <style>
+  .app {
+    display: contents;
+  }
+  .reauth {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: auto;
+  }
   .gate {
     min-height: 100dvh;
     display: grid;

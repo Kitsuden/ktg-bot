@@ -4,6 +4,7 @@
   "private": true,
   "description": "KTG Studio: the visual bot builder for kon-dc. A SvelteKit app of its own that talks only to kon-dc's REST routes",
   "type": "module",
+  "packageManager": "pnpm@10.29.2",
   "imports": {
     "#lib": "./src/lib",
     "#lib/*": "./src/lib/*"
@@ -33,7 +34,7 @@
     "sharp": "0.35.5",
     "svelte": "^5.57.1",
     "svelte-check": "^4.3.0",
-    "tallao": "github:tallao-ui/tallao#807b2ef",
+    "tallao": "^0.8.5",
     "typescript": "^6.0.0",
     "vite": "^8.0.12"
   },
@@ -42,7 +43,6 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "tallao",
       "esbuild"
     ]
   },

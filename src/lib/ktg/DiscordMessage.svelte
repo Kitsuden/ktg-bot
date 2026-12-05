@@ -80,7 +80,7 @@
   }
   .app {
     padding: 0 0.3rem;
-    font-size: 0.625rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.1rem;
     color: white;
@@ -89,7 +89,7 @@
   }
   .time {
     font-size: 0.75rem;
-    color: rgb(var(--st-discord-text) / 0.55);
+    color: rgb(var(--st-discord-text) / 0.78);
   }
   .content {
     margin: 0.125rem 0 0;

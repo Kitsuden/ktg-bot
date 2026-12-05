@@ -17,6 +17,20 @@ export default defineConfig({
     sveltekit({
       adapter: adapter({ out: "build", precompress: true }),
       paths: { base },
+      // Scripts only from this origin, plus the nonces SvelteKit gives its own inline scripts (and
+      // app.html's theme script, via %sveltekit.nonce%). 'wasm-unsafe-eval' lets the 3D robot's
+      // mesh decoder (meshopt, WebAssembly) run; it does not allow eval(). The rest of the policy
+      // (frame-ancestors, base-uri…) goes in the same header.
+      csp: {
+        mode: "auto",
+        directives: {
+          "script-src": ["self", "wasm-unsafe-eval"],
+          "object-src": ["none"],
+          "base-uri": ["self"],
+          "form-action": ["self"],
+          "frame-ancestors": ["none"],
+        },
+      },
     }),
   ],
   // The proxy (hooks.server.ts) and the page's API client both need the base path.

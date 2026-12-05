@@ -15,6 +15,7 @@
   keeps what it replaced, so Undo puts it back.
 -->
 <script lang="ts">
+  import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import {
     Alert,
@@ -30,6 +31,7 @@
     Select,
     SuggestionChips,
     TaskList,
+    ThinkingOrb,
     toast,
     type DiffChange,
     type PromptMentionSource,
@@ -40,11 +42,12 @@
   import type { AssistantAnswer, AssistantChange, AssistantQuestion, AssistantTurn } from "#lib/dc/types.ts";
   import { useKtg } from "#lib/ktg/app.svelte.ts";
   import { moduleText } from "#lib/ktg/modules.ts";
+  import { SETTING_TITLES_ES } from "#lib/ktg/setting-titles.es.ts";
 
   const app = useKtg();
   const t = app.t.agent;
 
-  type Turn = { role: "user"; text: string } | { role: "assistant"; answer: AssistantAnswer | null; error?: string };
+  type Turn = { role: "user"; text: string } | { role: "assistant"; answer: AssistantAnswer | null; error?: string; stopped?: boolean };
   /** One applied batch, with what each change replaced. */
   type Applied = {
     at: string;
@@ -65,6 +68,11 @@
   let applyBusy = $state(false);
   let history = $state<Applied[]>([]);
   let undoing = $state<string | null>(null);
+  /** The person's hand on a run: Stop cancels the question in flight, or the rest of an apply. */
+  let controller: AbortController | null = null;
+  let stopApply = false;
+  /** A proposal the person rejected: it leaves the side panel; nothing changed. */
+  let dismissed = $state<AssistantAnswer | null>(null);
 
   const storeKey = $derived(`ktg-agent-applied-${app.guildId}`);
   $effect(() => {
@@ -91,12 +99,49 @@
     }
     return null;
   });
-  const proposal = $derived(latest?.changes.length ? latest : null);
+  const proposal = $derived(latest?.changes.length && latest !== dismissed ? latest : null);
+
+  /** The run's line while it works: which step, of how many, doing what. */
+  const progress = $derived.by(() => {
+    if (busy) return t.stepOf(2, 3, t.stages.propose);
+    if (applyBusy) {
+      const i = Math.max(0, applying.findIndex((a) => a.status === "running"));
+      return t.applyingOf(i + 1, applying.length, applying[i]?.title ?? "");
+    }
+    return null;
+  });
+
+  function stop() {
+    if (busy) controller?.abort();
+    if (applyBusy) stopApply = true;
+  }
+
+  function reject() {
+    if (!proposal) return;
+    dismissed = proposal;
+    picked = [];
+    toast.info(t.rejected);
+  }
+
+  function requestChanges() {
+    draft = t.changesPrefix;
+    // The composer gets the cursor, after the prefix.
+    requestAnimationFrame(() => {
+      const box = document.querySelector<HTMLTextAreaElement>(".composer textarea");
+      box?.focus();
+      box?.setSelectionRange(box.value.length, box.value.length);
+    });
+  }
   const applicable = (c: AssistantChange) => c.kind === "command" || c.problems.length === 0;
   const chosen = $derived(proposal ? proposal.changes.filter((c) => picked.includes(c.id) && applicable(c)) : []);
 
   // ── Names: channels with #, roles with @, modules in the person's language ──
   const textChannels = $derived((app.channels ?? []).filter((c) => c.kind !== "category" && c.kind !== "voice" && c.kind !== "stage"));
+  /** A question about a channel may want a voice one (temporary rooms, a counter): text first, then voice. */
+  const answerChannels = $derived([
+    ...textChannels.map((c) => ({ value: c.id, label: `#${c.name}` })),
+    ...(app.channels ?? []).filter((c) => c.kind === "voice" || c.kind === "stage").map((c) => ({ value: c.id, label: `${c.name} (${app.t.voiceWord})` })),
+  ]);
   const mentions = $derived<PromptMentionSource[]>([
     ...(app.channels
       ? [{ trigger: "#", label: t.channels, items: app.channels.filter((c) => c.kind !== "category").map((c) => ({ id: c.id, label: c.name, hint: c.kind === "voice" || c.kind === "stage" ? app.t.voiceWord : undefined })) }]
@@ -132,7 +177,8 @@
       const before = c.before.config[key];
       const after = c.config[key];
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
-      out.push({ field: key, label: (props[key]?.title ?? key).replace(/ id$/i, ""), before, after });
+      const title = props[key]?.title ?? key;
+      out.push({ field: key, label: ((app.locale === "es" ? SETTING_TITLES_ES[title] : undefined) ?? title).replace(/ id$/i, ""), before, after });
     }
     return out;
   }
@@ -170,18 +216,37 @@
     const at = turns.length - 1;
     busy = true;
     answers = {};
+    controller = new AbortController();
+    // The top bar shows the agent at work until it answers, fails or is stopped.
+    const done = app.working("agent", t.working);
     try {
-      const answer = await app.api.assistant(app.guildId, prompt, earlier);
+      const answer = await app.api.assistant(app.guildId, prompt, earlier, controller.signal);
       // Every question starts with an empty answer: a bound field cannot start undefined.
       answers = Object.fromEntries(answer.questions.map((q) => [q.id, ""]));
       turns[at] = { role: "assistant", answer };
       picked = answer.changes.filter(applicable).map((c) => c.id);
     } catch (e) {
-      turns[at] = { role: "assistant", answer: null, error: messageOf(e) };
+      turns[at] = controller?.signal.aborted ? { role: "assistant", answer: null, error: t.stopped, stopped: true } : { role: "assistant", answer: null, error: messageOf(e) };
     } finally {
+      done();
       busy = false;
+      controller = null;
     }
   }
+
+  // The home's ask bar opens this page with the question in history state (`page.state.ask`): it
+  // goes straight to the agent. A URL (`?q=…`) only fills the box; the person presses Send.
+  let sentFromHome = false;
+  $effect(() => {
+    if (sentFromHome || noAgent || !app.guildId) return;
+    const q = page.state.ask?.trim();
+    if (!q) return;
+    sentFromHome = true;
+    draft = "";
+    // Spent: a reload must not send it again.
+    replaceState("", {});
+    void ask(q);
+  });
 
   function questionLabel(q: AssistantQuestion, value: string) {
     if (q.kind === "channel") return `#${channelName(value) ?? value}`;
@@ -200,7 +265,7 @@
     const bad = a ? a.changes.filter((c) => c.kind === "module" && c.problems.length).length : 0;
     return [
       { id: "read", title: t.stages.read, status: "done" },
-      { id: "propose", title: t.stages.propose, status: a ? "done" : failed ? "failed" : "running", meta: a ? t.attempts(a.attempts) : undefined },
+      { id: "propose", title: t.stages.propose, status: a ? "done" : turn.stopped ? "stopped" : failed ? "failed" : "running", meta: a ? t.attempts(a.attempts) : undefined },
       { id: "check", title: t.stages.check, status: a ? "done" : failed ? "pending" : "pending", meta: a?.changes.length ? t.checked(a.changes.length, bad) : undefined },
     ];
   }
@@ -211,9 +276,16 @@
     const batch = chosen.map((c) => ({ ...c }));
     applying = batch.map((c) => ({ id: c.id, title: c.kind === "module" ? moduleName(c.moduleId, c.moduleName) : c.name, status: "pending" as const }));
     applyBusy = true;
+    stopApply = false;
     const record: Applied = { at: new Date().toISOString(), undone: false, changes: [] };
     let failed = 0;
     for (const [i, c] of batch.entries()) {
+      // Stop: what has not started stays as it was.
+      if (stopApply) {
+        applying[i].status = "skipped";
+        applying[i].detail = t.notApplied;
+        continue;
+      }
       applying[i].status = "running";
       try {
         if (c.kind === "module") {
@@ -236,8 +308,10 @@
     applyBusy = false;
     if (record.changes.length) keep([record, ...history]);
     picked = picked.filter((id) => !batch.some((c) => c.id === id && applying.find((a) => a.id === id)?.status === "done"));
-    if (failed) toast.error(t.applyFailed);
+    if (stopApply) toast.info(t.stoppedApply);
+    else if (failed) toast.error(t.applyFailed);
     else toast.success(t.applied(record.changes.length));
+    stopApply = false;
   }
 
   async function undo(entry: Applied) {
@@ -265,7 +339,6 @@
 <header class="k-page-head">
   <div>
     <h1><span class="spark" aria-hidden="true"><Icon name="sparkle" size={22} /></span>{t.title}</h1>
-    <p>{t.lead}</p>
   </div>
 </header>
 
@@ -274,7 +347,7 @@
 {/if}
 
 <div class="agent">
-  <section class="talk k-cut" aria-label={t.title}>
+  <section class="talk k-cut ta-cut" aria-label={t.title}>
     <ChatThread label={t.title} class="thread">
       {#if !turns.length}
         <div class="ideas">
@@ -287,7 +360,9 @@
           <ChatMessage role="user" author={t.you} content={turn.text} />
         {:else}
           <ChatMessage role="assistant" author={t.name} pending={!turn.answer && !turn.error} pendingLabel={t.working}>
-            {#if turn.error}
+            {#if turn.stopped}
+              <p class="stopped">{turn.error}</p>
+            {:else if turn.error}
               <p class="error">{t.failed}: {turn.error}</p>
             {:else if turn.answer}
               <p class="reply">{turn.answer.reply}</p>
@@ -297,7 +372,7 @@
                     <div class="question">
                       <span aria-hidden="true">{q.text}</span>
                       {#if q.kind === "channel" && app.channels}
-                        <Select bind:value={answers[q.id]} aria-label={q.text} placeholder={t.answerPick} options={textChannels.map((c) => ({ value: c.id, label: `#${c.name}` }))} />
+                        <Select bind:value={answers[q.id]} aria-label={q.text} placeholder={t.answerPick} options={answerChannels} />
                       {:else if q.kind === "role" && app.roles}
                         <Select bind:value={answers[q.id]} aria-label={q.text} placeholder={t.answerPick} options={app.roles.filter((r) => !r.managed).map((r) => ({ value: r.id, label: `@${r.name}` }))} />
                       {:else if q.kind === "choice" && q.options?.length}
@@ -317,12 +392,22 @@
       {/each}
     </ChatThread>
     <div class="composer">
-      <PromptInput bind:value={draft} {mentions} loading={busy} disabled={noAgent} placeholder={t.placeholder} ariaLabel={t.composer} onSend={(text) => ask(text)} />
+      {#if progress}
+        <div class="progress k-enter" role="status">
+          {#if busy}<ThinkingOrb state="thinking" size={28} dots={180} class="orb" />{/if}
+          <span class="progress-text k-readout">{progress}</span>
+          <Button size="sm" variant="outline" onclick={stop}><span class="stop-mark" aria-hidden="true"></span>{t.stop}</Button>
+        </div>
+      {/if}
+      <!-- The moving border says the agent is working (surface.css). -->
+      <div class="prompt-frame k-live-border" class:is-live={busy || applyBusy}>
+        <PromptInput bind:value={draft} {mentions} loading={busy} disabled={noAgent} placeholder={t.placeholder} ariaLabel={t.composer} onSend={(text) => ask(text)} />
+      </div>
     </div>
   </section>
 
   <aside class="side">
-    <section class="proposal k-cut" aria-labelledby="proposal-title">
+    <section class="proposal k-cut ta-cut" aria-labelledby="proposal-title">
       <h2 id="proposal-title" class="k-section-title">
         {t.proposal}
         {#if proposal}<Badge size="sm" variant="accent-2">{proposal.changes.length}</Badge>{/if}
@@ -333,7 +418,7 @@
         <ul class="changes">
           {#each proposal.changes as c (c.id)}
             {@const title = c.kind === "module" ? moduleName(c.moduleId, c.moduleName) : c.name}
-            <li class="change k-cut k-cut-sm" class:on={picked.includes(c.id) && applicable(c)} class:bad={!applicable(c)}>
+            <li class="change k-cut ta-cut k-cut-sm ta-cut-sm" class:on={picked.includes(c.id) && applicable(c)} class:bad={!applicable(c)}>
               <div class="change-head">
                 <Checkbox
                   bind:checked={() => picked.includes(c.id) && applicable(c), (on) => (picked = on ? [...picked, c.id] : picked.filter((id) => id !== c.id))}
@@ -364,7 +449,10 @@
             </li>
           {/each}
         </ul>
+        <!-- Approve, edit or reject: nothing changes until Apply. -->
         <div class="apply">
+          <Button variant="ghost" disabled={applyBusy} onclick={reject}>{t.reject}</Button>
+          <Button variant="outline" disabled={applyBusy || busy} onclick={requestChanges}>{t.requestChanges}</Button>
           <Button variant="primary" loading={applyBusy} disabled={!chosen.length} onclick={apply}>{t.apply(chosen.length)}</Button>
         </div>
         {#if applying.length}
@@ -382,7 +470,7 @@
     </section>
 
     {#if history.length}
-      <section class="history k-cut" aria-labelledby="history-title">
+      <section class="history k-cut ta-cut" aria-labelledby="history-title">
         <h2 id="history-title" class="k-section-title">{t.history}</h2>
         <ul>
           {#each history as entry (entry.at)}
@@ -448,7 +536,7 @@
   }
   .error {
     margin: 0;
-    color: rgb(var(--ta-error));
+    color: rgb(var(--ta-danger));
   }
   .talk :global(.stages) {
     margin: 0.25rem 0 1rem 2.75rem;
@@ -560,7 +648,43 @@
   }
   .apply {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  /* The run's line: which step, of how many, and Stop. */
+  .progress {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  .progress :global(.orb) {
+    flex: none;
+  }
+  .progress-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    color: rgb(var(--ta-accent-2));
+  }
+  .stop-mark {
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-right: 0.375rem;
+    border-radius: 2px;
+    background: currentColor;
+  }
+  .prompt-frame {
+    border-radius: var(--ta-radius-lg);
+  }
+  .stopped {
+    margin: 0;
+    color: rgb(var(--ta-text-dim));
   }
   .proposal :global(.applying) {
     margin-top: 0.75rem;
@@ -602,7 +726,8 @@
   }
   @media (max-width: 640px) {
     .talk {
-      height: calc(100dvh - var(--k-top) - 9rem);
+      height: calc(100dvh - var(--k-top) - 9rem - var(--k-dock-space, 0px));
+      min-height: 22rem;
     }
   }
 </style>

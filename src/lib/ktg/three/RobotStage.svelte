@@ -6,11 +6,17 @@
 
   Light by default where 3D would cost too much: on a narrow screen, with data saving on, on a slow
   network, on a modest device (little memory and few cores), on a battery under 20 % that is not
-  charging, or with reduced motion, it shows a still image of the same scene (static/posters/, about
+  charging, or with reduced motion, it shows a still image (the sign-in's hero keeps the 3D on a
+  narrow screen and a slow network estimate: only reduced motion, data saving or a weak device) of the same scene (static/posters/, about
   60–90 KB instead of three.js and the 790 KB model), with the labels in place and a "View in 3D"
   button that loads the scene and remembers the choice. Without WebGL it shows KTG's mark. The
   labels are ordinary links in the page's order, so a keyboard or a screen reader reaches them
   without the 3D.
+
+  Each label hangs from its bone like a ship's targeting readout: a reticle on the bone (its outer
+  ring turns slowly with full effects), a leader line, and the tag with its value and unit. Healthy
+  is calm (no glow); only what needs a look glows. The effects level (fx.svelte.ts) decides too:
+  "off" shows the still image, "reduced" draws the 3D once and keeps it still; a change rebuilds it.
 -->
 <script lang="ts" module>
   export interface StageSpot {
@@ -19,19 +25,24 @@
     bone: string;
     label: string;
     value?: string;
+    /** What the value counts ("activos", "en Discord"), dimmer beside it. */
+    unit?: string;
     tone?: "ok" | "warn" | "off" | "ai";
     href?: string;
     /** The label sits to the left of the bone instead of the right. */
     side?: "left" | "right";
+    /** Said elsewhere too: it steps aside on a stage narrower than this (rem), where labels crowd. */
+    needs?: 20 | 26;
   }
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
 
   import { Icon } from "tallao";
 
   import { useKtg } from "../app.svelte.ts";
+  import { fx, type FxLevel } from "../fx.svelte.ts";
   import Logo from "../Logo.svelte";
   import type { Stage, StageVariant } from "./robot.ts";
 
@@ -51,17 +62,22 @@
   const CHOICE = "ktg-3d";
 
   /** Whether this device should get the still image rather than the 3D scene. */
-  async function wantsLight(): Promise<boolean> {
+  async function wantsLight(eager: boolean): Promise<boolean> {
     if (localStorage.getItem(CHOICE) === "on") return false;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
-    if (matchMedia("(max-width: 700px)").matches) return true;
     const nav = navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string };
       deviceMemory?: number;
       getBattery?: () => Promise<{ charging: boolean; level: number }>;
     };
     if (nav.connection?.saveData) return true;
-    if (/(^|-)2g$|^3g$/.test(nav.connection?.effectiveType ?? "")) return true;
+    // The sign-in's scene is the product's face: only an explicit wish (reduced motion, data
+    // saving) or a weak device gets the still image there, not a narrow window or a network
+    // estimate (Electron and some browsers report "slow-2g" on localhost).
+    if (!eager) {
+      if (matchMedia("(max-width: 700px)").matches) return true;
+      if (/(^|-)2g$|^3g$/.test(nav.connection?.effectiveType ?? "")) return true;
+    }
     if ((nav.deviceMemory ?? 8) <= 4 && (navigator.hardwareConcurrency ?? 8) <= 4) return true;
     try {
       const battery = await nav.getBattery?.();
@@ -96,7 +112,8 @@
   const app = useKtg();
 
   let host: HTMLDivElement;
-  let canvas: HTMLCanvasElement;
+  // State: the canvas is keyed on the effects level, so a change gives a new element.
+  let canvas = $state<HTMLCanvasElement>() as HTMLCanvasElement;
   let stage = $state<Stage | null>(null);
   let failed = $state(false);
   let places = $state<Record<string, { x: number; y: number }>>({});
@@ -115,7 +132,7 @@
     places = next;
   };
 
-  async function start() {
+  async function start(level: FxLevel = fx.level) {
     mode = "full";
     try {
       const probe = document.createElement("canvas");
@@ -125,7 +142,7 @@
         modelUrl: `${__KTG_BASE__}/models/ktg-robot.glb`,
         variant,
         follow,
-        reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        reducedMotion: level === "reduced" || matchMedia("(prefers-reduced-motion: reduce)").matches,
         onFrame: () => {
           if (spots.length) reproject();
         },
@@ -151,17 +168,29 @@
     void start();
   }
 
-  onMount(() => {
-    void wantsLight().then((light) => {
-      if (disposed) return;
-      if (light) mode = "light";
-      else void start();
+  // Built for the current effects level, and rebuilt when it changes (the canvas is keyed on it).
+  $effect(() => {
+    const level = fx.level;
+    disposed = false;
+    untrack(() => {
+      if (level === "off") {
+        mode = "light";
+        return;
+      }
+      void wantsLight(variant === "hero").then((light) => {
+        if (disposed) return;
+        if (light) mode = "light";
+        else void start(level);
+      });
     });
     return () => {
       disposed = true;
       ro?.disconnect();
       stage?.dispose();
       stage = null;
+      places = {};
+      failed = false;
+      mode = "deciding";
     };
   });
 
@@ -182,18 +211,35 @@
 
 <svelte:window onpointermove={onPointer} />
 
-{#snippet spot(sp: StageSpot, left: string | undefined, top: string | undefined)}
-  <li class="spot {sp.tone ?? 'ok'} {sp.side ?? 'right'}" class:placed={left !== undefined} style:left style:top>
-    <span class="dot" aria-hidden="true"></span>
+<!-- A readout runs from its bone to the stage's edge: the reticle on the bone, the leader across, the
+     tag in a column at the edge (so it never leaves the stage, however the robot stands). -->
+{#snippet spot(sp: StageSpot, x: string | undefined, top: string | undefined)}
+  {@const left = sp.side === "left"}
+  <li
+    class="spot {sp.tone ?? 'ok'} {sp.side ?? 'right'}"
+    class:placed={x !== undefined}
+    class:needs-20={sp.needs === 20}
+    class:needs-26={sp.needs === 26}
+    style:left={x === undefined ? undefined : left ? "0.5rem" : `calc(${x} - 0.875rem)`}
+    style:right={x === undefined ? undefined : left ? `calc(100% - ${x} - 0.875rem)` : "0.5rem"}
+    style:top
+  >
+    <svg class="reticle" viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
+      <circle class="orbit ta-ambient" r="11.5" />
+      <path class="ticks" d="M0-14v4M0 14v-4M-14 0h4M14 0h-4" />
+      <circle class="ring" r="6.5" />
+      <circle class="core" r="2.75" />
+    </svg>
+    <span class="leader" aria-hidden="true"></span>
     <svelte:element this={sp.href ? "a" : "span"} class="tag" href={sp.href}>
       <span class="tag-label">{sp.label}</span>
-      {#if sp.value}<span class="tag-value k-readout">{sp.value}</span>{/if}
+      {#if sp.value}<span class="tag-value k-readout">{sp.value}{#if sp.unit}<span class="tag-unit">{sp.unit}</span>{/if}</span>{/if}
     </svelte:element>
   </li>
 {/snippet}
 
 <div class="stage {variant} {className}" bind:this={host} role={label ? "img" : undefined} aria-label={label}>
-  <canvas bind:this={canvas} class:ready={!!stage} aria-hidden="true"></canvas>
+  {#key fx.level}<canvas bind:this={canvas} class:ready={!!stage} aria-hidden="true"></canvas>{/key}
   {#if mode === "light"}
     <div class="poster">
       <div class="poster-box">
@@ -208,7 +254,7 @@
         {/if}
       </div>
     </div>
-    <button type="button" class="load3d" onclick={show3d}><Icon name="play" size={14} />{app.t.view3d}</button>
+    {#if fx.level !== "off"}<button type="button" class="load3d" onclick={show3d}><Icon name="play" size={14} />{app.t.view3d}</button>{/if}
   {:else if !stage}
     <div class="placeholder" aria-hidden="true"><Logo size={variant === "hero" ? 120 : 96} glow /></div>
   {/if}
@@ -228,6 +274,7 @@
 <style>
   .stage {
     position: relative;
+    container-type: inline-size;
     width: 100%;
     height: 100%;
     min-height: 18rem;
@@ -311,11 +358,12 @@
     outline: 2px solid rgb(var(--ta-accent));
     outline-offset: 2px;
   }
+  /* The sign-in's form covers the lower corners and its mark the top left: the top right is free. */
   .hero .load3d {
-    right: auto;
+    top: 1rem;
+    left: auto;
+    right: 1rem;
     bottom: auto;
-    top: 0.75rem;
-    left: 0.75rem;
   }
 
   .placeholder {
@@ -334,12 +382,12 @@
     list-style: none;
     pointer-events: none;
   }
+  /* A readout hung from a bone: reticle · leader · tag. The reticle's centre sits on the bone. */
   .spot {
     position: absolute;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    transform: translate(-0.3125rem, -50%);
+    transform: translateY(-50%);
     opacity: 0;
     transition: opacity 0.6s ease-out;
     --tone: var(--ta-success);
@@ -349,7 +397,6 @@
   }
   .spot.left {
     flex-direction: row-reverse;
-    transform: translate(calc(-100% + 0.3125rem), -50%);
   }
   .spot.warn {
     --tone: var(--ta-warning);
@@ -360,49 +407,140 @@
   .spot.ai {
     --tone: var(--ta-accent-2);
   }
-  .dot {
+  .reticle {
     flex: none;
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 50%;
-    background: rgb(var(--tone));
-    box-shadow:
-      0 0 0 3px rgb(var(--tone) / 0.25),
-      0 0 14px rgb(var(--tone) / 0.8);
+    overflow: visible;
+    fill: none;
+    stroke: rgb(var(--tone));
   }
+  .reticle .core {
+    fill: rgb(var(--tone));
+    stroke: none;
+  }
+  .reticle .ring {
+    stroke-width: 1.25;
+    stroke-opacity: 0.75;
+  }
+  .reticle .ticks {
+    stroke-width: 1.25;
+    stroke-opacity: 0.6;
+  }
+  .reticle .orbit {
+    stroke-width: 1;
+    stroke-opacity: 0.5;
+    stroke-dasharray: 3 3.5;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: orbit 14s linear infinite;
+  }
+  @keyframes orbit {
+    to {
+      rotate: 1turn;
+    }
+  }
+  /* Only what needs a look glows: a setup step left, the AI waiting. Healthy is calm. */
+  .spot.warn .reticle,
+  .spot.ai .reticle {
+    filter: drop-shadow(0 0 5px rgb(var(--tone) / 0.8));
+  }
+  .leader {
+    flex: 1 1 auto;
+    min-width: 0.75rem;
+    height: 1px;
+    background: linear-gradient(90deg, rgb(var(--tone) / 0.8), rgb(var(--tone) / 0.35));
+    transform-origin: left center;
+  }
+  .left .leader {
+    transform-origin: right center;
+    background: linear-gradient(270deg, rgb(var(--tone) / 0.8), rgb(var(--tone) / 0.35));
+  }
+  .placed .leader {
+    animation: draw 0.45s 0.15s var(--ta-ease-out, ease-out) both;
+  }
+  @keyframes draw {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  /* Where the room between the bone and the edge is short, the tag wraps instead of leaving it. */
   .tag {
+    flex: 0 1 auto;
+    min-width: min-content;
     pointer-events: auto;
     display: grid;
     gap: 0.0625rem;
-    padding: 0.375rem 0.625rem;
+    padding: 0.375rem 0.625rem 0.375rem 0.6875rem;
     color: rgb(var(--ta-text));
     text-decoration: none;
-    white-space: nowrap;
-    background: rgb(var(--ta-surface) / 0.72);
+    background: rgb(var(--ta-surface) / 0.94);
     border: 1px solid rgb(var(--tone) / 0.45);
-    border-radius: var(--ta-radius);
-    backdrop-filter: blur(10px);
+    border-radius: 0.5rem 0.1875rem;
+    corner-shape: bevel round;
+    /* A tone bar on the leader's side, as an instrument's channel colour. */
+    box-shadow: inset 2px 0 0 rgb(var(--tone) / 0.85);
+  }
+  .left .tag {
+    box-shadow: inset -2px 0 0 rgb(var(--tone) / 0.85);
+  }
+  .warn .tag,
+  .ai .tag {
+    box-shadow:
+      inset 2px 0 0 rgb(var(--tone) / 0.85),
+      0 0 18px -8px rgb(var(--tone) / 0.8);
+  }
+  .left.warn .tag,
+  .left.ai .tag {
+    box-shadow:
+      inset -2px 0 0 rgb(var(--tone) / 0.85),
+      0 0 18px -8px rgb(var(--tone) / 0.8);
   }
   a.tag:hover {
     border-color: rgb(var(--tone));
+    background: rgb(var(--ta-elevated) / 0.96);
   }
   a.tag:focus-visible {
     outline: 2px solid rgb(var(--ta-accent));
     outline-offset: 2px;
   }
   .tag-label {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: rgb(var(--ta-text-dim));
   }
   .tag-value {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
     color: rgb(var(--tone));
+  }
+  .tag-unit {
+    display: inline-block;
+    white-space: nowrap;
+    margin-left: 0.3em;
+    font-family: var(--ta-font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: rgb(var(--ta-text-dim));
+  }
+
+  /* A narrow stage: the units and the labels said elsewhere step aside; the rest keeps its room. */
+  @container (max-width: 26rem) {
+    .tag-unit,
+    .spot.needs-26 {
+      display: none;
+    }
+  }
+  @container (max-width: 20rem) {
+    .spot.needs-20 {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     canvas,
     .spot {
       transition: none;
+    }
+    .placed .leader {
+      animation: none;
     }
   }
 </style>

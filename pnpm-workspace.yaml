@@ -2,5 +2,4 @@
 # installs nothing into them and is built into its own image (Dockerfile).
 packages: []
 onlyBuiltDependencies:
-  - tallao
   - esbuild

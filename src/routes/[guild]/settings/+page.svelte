@@ -3,10 +3,10 @@
   commands Discord will show, and the whole bot exported or imported as one JSON file.
 -->
 <script lang="ts">
-  import { Badge, Button, ConfirmDialog, CopyButton, FileUpload, Icon, Skeleton, toast } from "tallao";
+  import { Badge, Button, CopyButton, FileUpload, Icon, InlineConfirm, Skeleton, StatusLight, toast } from "tallao";
 
   import { messageOf } from "#lib/dc/api.ts";
-  import type { SlashCommand } from "#lib/dc/types.ts";
+  import type { SlashCommand, Watchtower } from "#lib/dc/types.ts";
   import { EE_FEATURES, useKtg, type EeTier } from "#lib/ktg/app.svelte.ts";
   import { moduleText } from "#lib/ktg/modules.ts";
 
@@ -15,6 +15,11 @@
   const s = t.settings;
 
   let commands = $state<SlashCommand[] | null>(null);
+  let watch = $state<Watchtower | null>(null);
+  $effect(() => {
+    const g = app.guildId;
+    if (g) app.api.watchtower(g).then((w) => (watch = w), () => (watch = null));
+  });
   $effect(() => {
     const g = app.guildId;
     void app.unsynced;
@@ -78,6 +83,7 @@
   async function importBot() {
     const file = pending;
     pending = null;
+    pendingName = "";
     try {
       const r = await app.api.importBot(file);
       toast.success(s.importDone(r));
@@ -94,12 +100,11 @@
 <header class="k-page-head">
   <div>
     <h1>{s.title}</h1>
-    <p>{s.lead}</p>
   </div>
 </header>
 
 <div class="grid">
-  <section class="card k-cut" aria-labelledby="conn-title">
+  <section class="card k-cut ta-cut k-reveal" aria-labelledby="conn-title">
     <h2 id="conn-title" class="k-section-title">{s.connection}</h2>
     <ul class="checks">
       {#each configured as [key, ok] (key)}
@@ -122,18 +127,29 @@
       <div class="copy">
         <span class="label">{s.invite}</span>
         <div class="copy-row">
-          <CopyButton text={app.status.inviteUrl} label={t.copy} copyLabel={t.copy} copiedLabel={s.copied} />
+          <CopyButton text={app.status.inviteUrl} label={s.invite} copyLabel={t.copy} copiedLabel={s.copied} />
           <Button size="sm" variant="outline" href={app.status.inviteUrl} target="_blank" rel="noopener">{t.noServers.invite} <Icon name="external" size={14} /></Button>
         </div>
       </div>
     {/if}
   </section>
 
-  <section class="card k-cut plan" class:premium={app.plan?.active} aria-labelledby="plan-title">
+  <section class="card k-cut ta-cut k-reveal watch" aria-labelledby="watch-title">
+    <h2 id="watch-title" class="k-section-title">{t.watch.title}</h2>
+    {#if watch}
+      <p class="watch-state">
+        <StatusLight status={!watch.gateway.live ? "down" : watch.status === "ok" ? "ok" : watch.status === "critical" ? "down" : "warn"} size="sm">
+          {!watch.gateway.live ? t.watch.worker(false) : watch.activeProblems ? t.watch.pill(watch.activeProblems) : t.watch.statusTitle.ok}
+        </StatusLight>
+      </p>
+    {/if}
+    <Button size="sm" variant="outline" href={app.href("watchtower")}><Icon name="eye" size={15} />{t.watch.open}</Button>
+  </section>
+
+  <section class="card k-cut ta-cut k-reveal plan" class:premium={app.plan?.active} aria-labelledby="plan-title">
     <h2 id="plan-title" class="k-section-title">{s.plan}</h2>
     {#if app.plan}
       <p class="plan-name k-readout">{app.plan.active ? (until ? t.premiumUntil(until) : t.premium) : t.free}</p>
-      <p class="note">{app.plan.active ? s.planPremium : s.planFree}</p>
       <p class="note">{s.freeBlueprints(app.plan.freeBlueprints)}</p>
       {#if app.plan.premiumModules.length}
         <span class="label">{s.premiumModules}</span>
@@ -144,7 +160,7 @@
     {/if}
   </section>
 
-  <section class="card k-cut wide ee" aria-labelledby="ee-title">
+  <section class="card k-cut ta-cut k-reveal wide ee" aria-labelledby="ee-title">
     <div class="head">
       <div>
         <h2 id="ee-title" class="k-section-title">{t.ee.title}</h2>
@@ -155,6 +171,7 @@
         {/if}
       </div>
     </div>
+    {#if EE_FEATURES.some(([f]) => !app.has(f))}<p class="note plans">{t.ee.plansLead}</p>{/if}
     <ul class="features">
       {#each EE_FEATURES as [feature, tier] (feature)}
         {@const on = app.has(feature)}
@@ -174,11 +191,10 @@
     </ul>
   </section>
 
-  <section class="card k-cut wide" aria-labelledby="cmd-title">
+  <section class="card k-cut ta-cut k-reveal wide" aria-labelledby="cmd-title">
     <div class="head">
       <div>
         <h2 id="cmd-title" class="k-section-title">{s.commands}</h2>
-        <p class="note">{s.commandsLead}</p>
       </div>
       <Button variant={app.unsynced ? "primary" : "outline"} loading={app.syncing} onclick={sync}><Icon name="refresh" size={16} />{t.syncNow}</Button>
     </div>
@@ -191,25 +207,22 @@
     {/if}
   </section>
 
-  <section class="card k-cut wide" aria-labelledby="tr-title">
+  <section class="card k-cut ta-cut k-reveal wide" aria-labelledby="tr-title">
     <h2 id="tr-title" class="k-section-title">{s.transfer}</h2>
-    <p class="note">{s.transferLead}</p>
     <div class="transfer">
       <Button variant="outline" loading={exporting} onclick={exportBot}><Icon name="download" size={16} />{s.export}</Button>
-      <FileUpload accept=".json,application/json" chooseLabel={s.import} onfiles={pick} />
+      <FileUpload accept=".json,application/json" chooseLabel={s.import} dropLabel={s.dropOne} onfiles={pick} />
     </div>
+    <!-- Importing writes over the bot's modules: it asks in place, and a second press does it. -->
+    {#if pending !== null}
+      <div class="confirm">
+        <InlineConfirm question={s.importAsk(pendingName)} confirmLabel={s.import} cancelLabel={t.cancel} onconfirm={importBot}>
+          <Icon name="upload" size={16} />{s.import}: {pendingName}
+        </InlineConfirm>
+      </div>
+    {/if}
   </section>
 </div>
-
-<ConfirmDialog
-  open={pending !== null}
-  title={s.import}
-  description={pendingName}
-  confirmLabel={s.import}
-  cancelLabel={t.cancel}
-  onConfirm={importBot}
-  onCancel={() => (pending = null)}
-/>
 
 <style>
   .ee {
@@ -268,6 +281,9 @@
     border-radius: 999px;
     border: 1px solid currentColor;
   }
+  .tier-plus {
+    color: rgb(var(--ta-accent-2));
+  }
   .tier-pro {
     color: rgb(var(--ta-accent));
   }
@@ -277,10 +293,11 @@
   .tier-vip {
     color: rgb(var(--ta-accent-2));
   }
+  /* Solid violet, not the brand gradient: white on its cyan end read 2.5:1; on violet it is 5:1. */
   .tier-platform {
     color: #fff;
     border-color: transparent;
-    background: var(--k-brand);
+    background: rgb(var(--k-violet));
   }
   .grid {
     display: grid;
@@ -348,6 +365,10 @@
     color: rgb(var(--ta-text-dim));
     line-height: 1.5;
   }
+  .watch-state {
+    margin: 0.25rem 0 0.875rem;
+    font-size: 0.875rem;
+  }
   .plan.premium {
     --k-edge: var(--ta-accent-2);
   }
@@ -392,6 +413,9 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 1rem;
     align-items: start;
+  }
+  .confirm {
+    margin-top: 1rem;
   }
   @media (max-width: 900px) {
     .grid,

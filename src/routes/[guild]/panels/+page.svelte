@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { page } from "$app/state";
-  import { Button, Field, Icon, Input, Select, Skeleton, toast } from "tallao";
+  import { Button, Field, Icon, InlineConfirm, Input, Select, Skeleton, toast } from "tallao";
 
   import { messageOf } from "#lib/dc/api.ts";
   import type { LivePanel } from "#lib/dc/types.ts";
@@ -63,6 +63,24 @@
     }
   }
 
+  // ── Take one down: its message is deleted in Discord (it can be posted again) ──
+  /** The panel being taken down, by its message id. */
+  let removing = $state<string | null>(null);
+  async function remove(x: LivePanel) {
+    if (!app.guildId) return;
+    removing = x.messageId;
+    try {
+      await app.api.removePanel(app.guildId, x.messageId);
+      toast.success(p.removed);
+      await load();
+    } catch (err) {
+      toast.error(messageOf(err));
+    } finally {
+      removing = null;
+    }
+  }
+  const jump = (x: LivePanel) => `https://discord.com/channels/${x.guildId}/${x.channelId}/${x.messageId}`;
+
   async function refresh(moduleId?: string) {
     if (!app.guildId) return;
     refreshing = true;
@@ -82,12 +100,11 @@
 <header class="k-page-head">
   <div>
     <h1>{p.title}</h1>
-    <p>{p.lead}</p>
   </div>
   <Button variant="outline" loading={refreshing} disabled={!panels?.length} onclick={() => refresh()}><Icon name="refresh" size={16} />{p.refresh}</Button>
 </header>
 
-<section class="post k-cut" aria-labelledby="post-title">
+<section class="post k-cut ta-cut" aria-labelledby="post-title">
   <h2 id="post-title" class="k-section-title">{p.post}</h2>
   {#if withPanels.length && chosen}
     <form onsubmit={post}>
@@ -95,7 +112,7 @@
         <Select value={chosen.id} options={withPanels.map((m) => ({ value: m.id, label: moduleText(m, app.locale).name }))} onchange={(e: Event) => (moduleId = (e.currentTarget as HTMLSelectElement).value)} />
       </Field>
       <Field label={p.panel}>
-        <Select value={panelId} options={chosen.panels.map((x) => ({ value: x, label: x }))} onchange={(e: Event) => (panelId = (e.currentTarget as HTMLSelectElement).value)} />
+        <Select value={panelId} options={chosen.panels.map((x) => ({ value: x, label: p.panelName(x) }))} onchange={(e: Event) => (panelId = (e.currentTarget as HTMLSelectElement).value)} />
       </Field>
       <Field label={p.channel} required error={channelError}>
         {#if textChannels}
@@ -118,21 +135,29 @@
 {:else}
   <ul class="list">
     {#each panels as x (x.messageId)}
-      <li class="row k-cut k-cut-sm">
+      <li class="row k-cut ta-cut k-cut-sm ta-cut-sm">
         <span class="pulse" aria-hidden="true"></span>
         <div class="what">
           <strong>{nameOf(x.moduleId)}</strong>
-          <span class="k-mono">{x.panelId}</span>
+          <span>{p.panelName(x.panelId)}</span>
         </div>
         <span class="where">#{channelName(x.channelId)}</span>
         <span class="drawn"><span class="label">{p.lastDraw}</span>{when(x.refreshedAt)}</span>
-        <Button size="sm" variant="ghost" ariaLabel={`${p.refresh}: ${nameOf(x.moduleId)}`} onclick={() => refresh(x.moduleId)}><Icon name="refresh" size={15} /></Button>
+        <div class="acts">
+          <Button size="sm" variant="ghost" href={jump(x)} target="_blank" rel="noopener" ariaLabel={p.openFor(nameOf(x.moduleId), channelName(x.channelId))}><Icon name="external" size={15} /></Button>
+          <Button size="sm" variant="ghost" ariaLabel={p.refreshFor(nameOf(x.moduleId))} onclick={() => refresh(x.moduleId)}><Icon name="refresh" size={15} /></Button>
+          <!-- Asks in place: "¿Retirar este panel? [Retirar panel] [Cancelar]". -->
+          <InlineConfirm tone="danger" size="sm" question={p.removeTitle} confirmLabel={p.remove} cancelLabel={t.cancel} disabled={removing === x.messageId} onconfirm={() => remove(x)}>
+            <Icon name="trash" size={15} /><span class="k-sr">{p.removeFor(nameOf(x.moduleId), channelName(x.channelId))}</span>
+          </InlineConfirm>
+        </div>
       </li>
     {/each}
   </ul>
 {/if}
 
 <style>
+  .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.25rem; }
   .post {
     padding: 1.25rem 1.5rem 1.5rem;
     margin-bottom: 2rem;

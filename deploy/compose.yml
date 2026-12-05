@@ -1,0 +1,32 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# KTG Bot, the whole stack: one `docker compose up` starts everything.
+#
+#   Kitsuden's API, panel, Postgres, Valkey and backups   (Kitsuden's own docker-compose.yml)
+#   + kon-dc (and kon-dc-ee, the paid KTG VIP plans) built into the API image
+#   + the Discord gateway worker (Go)
+#   + KTG Bot, the panel people use
+#
+# First time (once):
+#
+#   node deploy/stack.mjs prepare    # writes deploy/.env, gathers the kons, adds them to the Kitsuden checkout
+#   # fill DISCORD_* in deploy/.env (and DC_EE_* for KTG VIP)
+#   node deploy/stack.mjs up         # builds, starts, creates the administrator and the gateway's key
+#
+# Then, every day:
+#
+#   docker compose -f deploy/compose.yml up -d
+#   docker compose -f deploy/compose.yml down          # stops; the data stays in volumes
+#
+# Everything takes the prefix KITSUDEN_INSTANCE (ktg): containers, volumes and the network. It
+# shares nothing with another Kitsuden on the same machine, and its ports (deploy/.env) are not
+# that one's: API 3100, panel 3101, KTG Bot 4420, Postgres 5442, Valkey 6390, all on 127.0.0.1.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: ${KITSUDEN_INSTANCE:-ktg}
+
+include:
+  # Kitsuden's file first (its folder is the project's), then KTG's additions merged over it.
+  - path:
+      - ${KITSUDEN_DIR:?run node deploy/stack.mjs prepare}/docker-compose.yml
+      - ./ktg.yml
+    env_file: ./.env

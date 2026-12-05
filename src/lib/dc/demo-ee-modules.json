@@ -1,0 +1,1066 @@
+[
+  {
+    "id": "ai-commands",
+    "name": "AI commands",
+    "description": "Slash commands you describe in words: the AI answers each use following your instructions.",
+    "intents": 0,
+    "events": [],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "default": "assistant",
+          "title": "Agent",
+          "description": "The core agent identity that answers (on the hosted service the plan picks the model)",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "commands": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,32}$",
+                "title": "Command name"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "title": "Description"
+              },
+              "instructions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "title": "What the AI does",
+                "description": "In plain words, with the member's input"
+              },
+              "ephemeral": {
+                "default": false,
+                "title": "Only the member sees the answer",
+                "type": "boolean"
+              },
+              "cooldownSeconds": {
+                "default": 15,
+                "title": "Cooldown per member (seconds)",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "instructions"
+            ],
+            "additionalProperties": false
+          },
+          "title": "Commands"
+        }
+      },
+      "required": [
+        "commands"
+      ],
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "ai-helpdesk",
+    "name": "AI help desk",
+    "description": "A 'Get help' panel: a private thread where the AI answers from your knowledge text, tags a category, and calls the staff when asked.",
+    "intents": 33280,
+    "events": [
+      "MESSAGE_CREATE"
+    ],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "default": "assistant",
+          "title": "Agent",
+          "description": "The core agent identity that answers (on the hosted service the plan picks the model)",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "knowledge": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000,
+          "title": "What the AI knows",
+          "description": "Rules, FAQ, links: it answers only from this"
+        },
+        "staffRoleId": {
+          "type": "string",
+          "pattern": "^\\d{15,20}$",
+          "title": "Staff role id",
+          "description": "Pinged when a member asks for a human"
+        },
+        "categories": {
+          "default": [
+            "Question",
+            "Bug",
+            "Report",
+            "Billing",
+            "Other"
+          ],
+          "title": "Categories",
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "title": {
+          "default": "Need help?",
+          "title": "Panel title",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "default": "Press the button: our assistant answers at once, and a human joins if you need one.",
+          "title": "Panel text",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "cooldownSeconds": {
+          "default": 8,
+          "title": "Cooldown per member (seconds)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        }
+      },
+      "required": [
+        "knowledge",
+        "staffRoleId"
+      ],
+      "additionalProperties": false
+    },
+    "panels": [
+      "helpdesk"
+    ]
+  },
+  {
+    "id": "ai-moderation",
+    "name": "AI moderation",
+    "description": "Reads messages and judges them against your rules in context: acts alone when sure, asks the staff when not. Every case is kept.",
+    "intents": 33280,
+    "events": [
+      "MESSAGE_CREATE"
+    ],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "default": "assistant",
+          "title": "Agent",
+          "description": "The core agent identity that answers (on the hosted service the plan picks the model)",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "reviewChannelId": {
+          "type": "string",
+          "pattern": "^\\d{15,20}$",
+          "title": "Review channel id",
+          "description": "Where cases the AI is not sure about go, with Approve / Dismiss"
+        },
+        "rules": {
+          "default": "No harassment, hate, threats, sexual content involving minors, doxxing, scams or spam.",
+          "title": "Your rules",
+          "description": "In plain words: what is not allowed here",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "actAt": {
+          "default": 0.92,
+          "title": "Act alone from confidence",
+          "description": "0.5–1: above this the bot acts without asking",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1
+        },
+        "reviewAt": {
+          "default": 0.6,
+          "title": "Ask the staff from confidence",
+          "description": "Below this nothing happens",
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 1
+        },
+        "timeoutMinutes": {
+          "default": 60,
+          "title": "Timeout (minutes)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10080
+        },
+        "ignoredChannelIds": {
+          "default": [],
+          "title": "Channels it ignores",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "exemptRoleIds": {
+          "default": [],
+          "title": "Roles it never checks",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "minLength": {
+          "default": 8,
+          "title": "Shortest message it reads",
+          "description": "Shorter ones cost nothing and are skipped",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "reviewChannelId"
+      ],
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "ai-persona",
+    "name": "AI persona",
+    "description": "A character with a name and personality that chats when mentioned, on keywords or in its channels, and remembers each member.",
+    "intents": 33280,
+    "events": [
+      "MESSAGE_CREATE"
+    ],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "default": "assistant",
+          "title": "Agent",
+          "description": "The core agent identity that answers (on the hosted service the plan picks the model)",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "name": {
+          "default": "Kit",
+          "title": "Name",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "personality": {
+          "default": "A friendly, witty member of this community who keeps answers short.",
+          "title": "Personality",
+          "description": "Who it is, how it talks, what it never does",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "triggerOnMention": {
+          "default": true,
+          "title": "Answers when mentioned",
+          "type": "boolean"
+        },
+        "keywords": {
+          "default": [],
+          "title": "Answers on these words",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 30
+          }
+        },
+        "channelIds": {
+          "default": [],
+          "title": "Channels where it always answers",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "memory": {
+          "default": "member",
+          "title": "Remembers per",
+          "type": "string",
+          "enum": [
+            "member",
+            "channel"
+          ]
+        },
+        "rememberTurns": {
+          "default": 12,
+          "title": "Turns it remembers",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 30
+        },
+        "blockedWords": {
+          "default": [],
+          "title": "Words it refuses to talk about",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40
+          }
+        },
+        "cooldownSeconds": {
+          "default": 10,
+          "title": "Cooldown per channel (seconds)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        }
+      },
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "appeals",
+    "name": "Ban appeals",
+    "description": "A page where banned members appeal; the staff accept (the ban is lifted) or deny it in a channel, and the person is told by DM.",
+    "intents": 0,
+    "events": [],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "type": "string",
+          "pattern": "^\\d{15,20}$",
+          "title": "Staff channel id",
+          "description": "Where appeals arrive, with Accept (lifts the ban) and Deny"
+        },
+        "questions": {
+          "default": [
+            "Why were you banned?",
+            "Why should the ban be lifted?"
+          ],
+          "title": "Questions",
+          "description": "Up to 5, asked on the appeal page",
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "intro": {
+          "default": "",
+          "title": "Text above the questions",
+          "type": "string",
+          "maxLength": 1000
+        },
+        "cooldownDays": {
+          "default": 30,
+          "title": "Days before a denied person may appeal again",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        },
+        "dmOutcome": {
+          "default": true,
+          "title": "Tell the person the outcome by DM",
+          "description": "Only when Discord lets the bot write to them",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "channelId"
+      ],
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "forms",
+    "name": "Web forms",
+    "description": "Application forms on a web page (join the staff, event signups): members sign in with Discord and answer; the staff accept, giving a role, or deny in a channel.",
+    "intents": 0,
+    "events": [],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "forms": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,32}$",
+                "title": "Form id",
+                "description": "a-z, 0-9 and -: part of the page's address"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "title": "Title"
+              },
+              "description": {
+                "default": "",
+                "title": "Text above the fields",
+                "type": "string",
+                "maxLength": 1000
+              },
+              "channelId": {
+                "type": "string",
+                "pattern": "^\\d{15,20}$",
+                "title": "Staff channel id",
+                "description": "Where answers arrive, with Accept and Deny"
+              },
+              "acceptRoleId": {
+                "title": "Role given on Accept",
+                "type": "string",
+                "pattern": "^\\d{15,20}$"
+              },
+              "maxPerUser": {
+                "default": 1,
+                "title": "Answers a person may send",
+                "description": "In total, whatever was decided",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "cooldownHours": {
+                "default": 0,
+                "title": "Hours between two answers of a person",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8760
+              },
+              "open": {
+                "default": true,
+                "title": "Taking answers",
+                "type": "boolean"
+              },
+              "fields": {
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_]{1,24}$",
+                      "title": "Field id",
+                      "description": "a-z, 0-9 and _: how the answer is stored"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "title": "Question"
+                    },
+                    "kind": {
+                      "default": "short",
+                      "title": "Kind",
+                      "description": "short text, long text, a choice, a number",
+                      "type": "string",
+                      "enum": [
+                        "short",
+                        "long",
+                        "choice",
+                        "number"
+                      ]
+                    },
+                    "required": {
+                      "default": true,
+                      "title": "Required",
+                      "type": "boolean"
+                    },
+                    "choices": {
+                      "default": [],
+                      "title": "Choices",
+                      "description": "For a choice: 2 to 25",
+                      "maxItems": 25,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    },
+                    "min": {
+                      "title": "Lowest number",
+                      "type": "number"
+                    },
+                    "max": {
+                      "title": "Highest number",
+                      "type": "number"
+                    },
+                    "placeholder": {
+                      "default": "",
+                      "title": "Hint inside the box",
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Fields",
+                "description": "Up to 10"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "channelId",
+              "fields"
+            ],
+            "additionalProperties": false
+          },
+          "title": "Forms",
+          "description": "Up to 10"
+        },
+        "reviewerRoleId": {
+          "title": "Reviewer role",
+          "description": "Besides Manage Server, who may accept or deny",
+          "type": "string",
+          "pattern": "^\\d{15,20}$"
+        },
+        "dmOutcome": {
+          "default": true,
+          "title": "Tell the person the outcome by DM",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "forms"
+      ],
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "guard",
+    "name": "Guard",
+    "description": "Heat per member that cools by itself (timeouts, executors' roles taken, panic on its own), panic mode, a one-time rescue code, and member sweeps by name or date.",
+    "intents": 518,
+    "events": [
+      "MESSAGE_CREATE",
+      "GUILD_MEMBER_ADD",
+      "GUILD_AUDIT_LOG_ENTRY_CREATE"
+    ],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "alertChannelId": {
+          "type": "string",
+          "pattern": "^\\d{15,20}$",
+          "title": "Alert channel id",
+          "description": "Every step of the guard is reported here"
+        },
+        "quarantineRoleId": {
+          "title": "Quarantine role id",
+          "description": "Given to executors the guard stops (their roles are kept for later). Empty: their roles are only taken",
+          "type": "string",
+          "pattern": "^\\d{15,20}$"
+        },
+        "trustedUserIds": {
+          "default": [],
+          "title": "Trusted members",
+          "description": "Never heated or acted on",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "trustedRoleIds": {
+          "default": [],
+          "title": "Trusted roles",
+          "description": "Members with any of them are never heated or acted on",
+          "maxItems": 25,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "rescueUserIds": {
+          "default": [],
+          "title": "Rescue members",
+          "description": "Besides the owner, who may use the rescue code; the roles the guard took from them come back when it is used",
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "halfLifeSeconds": {
+          "default": 60,
+          "title": "Heat half-life (seconds)",
+          "description": "A member's heat halves in this time",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 3600
+        },
+        "memberHeat": {
+          "default": 60,
+          "title": "Member heat that means a timeout",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 10000
+        },
+        "executorHeat": {
+          "default": 100,
+          "title": "Executor heat that takes their roles",
+          "description": "Checked on destructive audit actions",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 10000
+        },
+        "serverHeat": {
+          "default": 400,
+          "title": "Server heat that starts panic",
+          "description": "All members' heat added in the window below",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 100000
+        },
+        "serverWindowSeconds": {
+          "default": 60,
+          "title": "Server heat window (seconds)",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 600
+        },
+        "timeoutMinutes": {
+          "default": 10,
+          "title": "Timeout length (minutes)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40320
+        },
+        "maxTracked": {
+          "default": 500,
+          "title": "Members tracked at once",
+          "description": "The coolest are forgotten first",
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 2000
+        },
+        "burstMessages": {
+          "default": 5,
+          "title": "Messages in the short window before each one heats more",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 50
+        },
+        "burstSeconds": {
+          "default": 5,
+          "title": "Short window (seconds)",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 60
+        },
+        "weightMessage": {
+          "default": 2,
+          "title": "Heat per message",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightBurst": {
+          "default": 8,
+          "title": "Heat per message past the short window's limit",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightMention": {
+          "default": 4,
+          "title": "Heat per member mentioned",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightLink": {
+          "default": 3,
+          "title": "Heat per link",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightAttachment": {
+          "default": 2,
+          "title": "Heat per file",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightRepeat": {
+          "default": 10,
+          "title": "Heat per link or file the member already sent lately",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightJoin": {
+          "default": 6,
+          "title": "Heat per point of a join's score",
+          "description": "0–5: a young account, no avatar, a name like other joiners'",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "youngAccountDays": {
+          "default": 7,
+          "title": "An account younger than this is suspicious (days)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        },
+        "weightChannelDelete": {
+          "default": 40,
+          "title": "Heat per channel deleted",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightRoleDelete": {
+          "default": 40,
+          "title": "Heat per role deleted",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightBan": {
+          "default": 15,
+          "title": "Heat per ban",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightKick": {
+          "default": 10,
+          "title": "Heat per kick",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "weightWebhookCreate": {
+          "default": 25,
+          "title": "Heat per webhook created",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "panicMinutes": {
+          "default": 30,
+          "title": "Panic ends by itself after (minutes)",
+          "description": "0 = only by command",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        },
+        "panicJoinAction": {
+          "default": "kick",
+          "title": "What happens to who joins during panic",
+          "description": "quarantine needs the quarantine role",
+          "type": "string",
+          "enum": [
+            "kick",
+            "quarantine"
+          ]
+        },
+        "sweepBatchSize": {
+          "default": 25,
+          "title": "Members per sweep batch",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 100
+        },
+        "sweepMaxMembers": {
+          "default": 10000,
+          "title": "Members a sweep reads at most",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "alertChannelId"
+      ],
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "imagine",
+    "name": "AI pictures",
+    "description": "/imagine draws a picture from a prompt with an image model, within a daily number per server; adult prompts only in NSFW channels.",
+    "intents": 0,
+    "events": [],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "dailyLimit": {
+          "default": 50,
+          "title": "Pictures a day, at most",
+          "description": "For the whole server; on the hosted service, never above what its plan allows",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "cooldownSeconds": {
+          "default": 30,
+          "title": "Seconds between two pictures of a member",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "channelIds": {
+          "default": [],
+          "title": "Only in these channels",
+          "description": "Empty: anywhere",
+          "maxItems": 25,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "blockedWords": {
+          "default": [],
+          "title": "Words no prompt may contain",
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40
+          }
+        },
+        "nsfwWords": {
+          "default": [
+            "nsfw",
+            "nude",
+            "naked",
+            "porn",
+            "sex",
+            "hentai",
+            "explicit",
+            "topless",
+            "lingerie",
+            "gore"
+          ],
+          "title": "Adult words",
+          "description": "Allowed only in channels marked NSFW",
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "linked-roles",
+    "name": "Linked roles",
+    "description": "Discord's linked roles from this server's numbers: a role can require a level, XP, coins, messages or days in the server.",
+    "intents": 0,
+    "events": [],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "platformName": {
+          "default": "",
+          "title": "Name on the connection",
+          "description": "Shown on the member's profile; empty: the server's name",
+          "type": "string",
+          "maxLength": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "panels": []
+  },
+  {
+    "id": "security-plus",
+    "name": "Security Plus",
+    "description": "Smart backups and restore, quarantine that gives roles back, raid scoring with auto-lock, rollback after a nuke, category locks, and a question gate.",
+    "intents": 6,
+    "events": [
+      "GUILD_MEMBER_ADD",
+      "GUILD_AUDIT_LOG_ENTRY_CREATE"
+    ],
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "quarantineRoleId": {
+          "type": "string",
+          "pattern": "^\\d{15,20}$",
+          "title": "Quarantine role id",
+          "description": "A role that can see nothing but a help channel"
+        },
+        "alertChannelId": {
+          "type": "string",
+          "pattern": "^\\d{15,20}$",
+          "title": "Alert channel id"
+        },
+        "dailyBackup": {
+          "default": true,
+          "title": "Back up every day",
+          "type": "boolean"
+        },
+        "keepBackups": {
+          "default": 7,
+          "title": "Daily backups kept",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "raidJoinsPerMinute": {
+          "default": 8,
+          "title": "Joins per minute that mean a raid",
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 200
+        },
+        "raidAction": {
+          "default": "quarantine",
+          "title": "What happens to suspicious joiners in a raid",
+          "type": "string",
+          "enum": [
+            "quarantine",
+            "kick",
+            "ban"
+          ]
+        },
+        "raidLockMinutes": {
+          "default": 15,
+          "title": "Lock the server during a raid (minutes, 0 = no)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        },
+        "youngAccountDays": {
+          "default": 7,
+          "title": "An account younger than this is suspicious (days)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        },
+        "deletionsPerMinute": {
+          "default": 3,
+          "title": "Channel or role deletions per minute that mean a nuke",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "rollback": {
+          "default": true,
+          "title": "Put back what a nuke deleted (from the latest backup)",
+          "type": "boolean"
+        },
+        "trustedUserIds": {
+          "default": [],
+          "title": "Trusted members (never acted on)",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{15,20}$"
+          }
+        },
+        "verifyQuestion": {
+          "default": "What is the name of this server?",
+          "title": "Verification question",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "verifyAnswers": {
+          "default": [
+            "discord"
+          ],
+          "title": "Accepted answers (any case)",
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "verifiedRoleId": {
+          "title": "Verified role id",
+          "description": "Empty = no verification panel",
+          "type": "string",
+          "pattern": "^\\d{15,20}$"
+        },
+        "verifyMinAccountDays": {
+          "default": 0,
+          "title": "Minimum account age to verify (days)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        }
+      },
+      "required": [
+        "quarantineRoleId",
+        "alertChannelId"
+      ],
+      "additionalProperties": false
+    },
+    "panels": [
+      "verify-plus"
+    ]
+  }
+]

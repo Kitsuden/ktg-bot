@@ -8,8 +8,23 @@
     <link rel="icon" href="%sveltekit.assets%/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
     <!-- The remembered theme, before paint (ThemeToggle keeps it in sync after). -->
-    <script>
-      try { document.documentElement.dataset.tallaoTheme = localStorage.getItem("ktg-studio-theme") === "light" ? "light" : "dark"; } catch {}
+    <script nonce="%sveltekit.nonce%">
+      try {
+        document.documentElement.dataset.tallaoTheme = localStorage.getItem("ktg-theme") === "light" ? "light" : "dark";
+        // How much moves and glows (fx.svelte.ts): the choice, else the old glass switch, else the
+        // system's wish for less motion or transparency.
+        // A choice the person made also sets tallao's motion level (full, calm, reduce); without
+        // one, tallao follows the system setting by itself.
+        var fx = localStorage.getItem("ktg-fx");
+        if (fx === "full" || fx === "reduced" || fx === "off") {
+          document.documentElement.dataset.tallaoMotion = fx === "full" ? "full" : fx === "reduced" ? "calm" : "reduce";
+        } else {
+          var glass = localStorage.getItem("ktg-glass");
+          var calm = matchMedia("(prefers-reduced-motion: reduce)").matches || matchMedia("(prefers-reduced-transparency: reduce)").matches;
+          fx = glass === "solid" ? "reduced" : glass === "glass" ? "full" : calm ? "reduced" : "full";
+        }
+        document.documentElement.dataset.ktgFx = fx;
+      } catch {}
     </script>
     %sveltekit.head%
   </head>

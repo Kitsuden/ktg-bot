@@ -61,8 +61,8 @@ importers:
         specifier: ^4.3.0
         version: 4.7.8(picomatch@4.0.7)(svelte@5.59.2)(typescript@6.0.3)
       tallao:
-        specifier: github:tallao-ui/tallao#807b2ef
-        version: https://codeload.github.com/tallao-ui/tallao/tar.gz/807b2ef5a59eca48dd0f4b888c8fa2ab9b87c2a0(svelte@5.59.2)
+        specifier: ^0.8.5
+        version: 0.8.5(svelte@5.59.2)
       typescript:
         specifier: ^6.0.0
         version: 6.0.3
@@ -727,9 +727,8 @@ packages:
     resolution: {integrity: sha512-XsSgJYzoRJ1GfD5IOJorwRy77eIEv8I1p+3wDQGkDIEbVd8BFXCy4PTQ8diPtuazRRHq6IWidBg2m3rDrqNtcA==}
     engines: {node: '>=18'}
 
-  tallao@https://codeload.github.com/tallao-ui/tallao/tar.gz/807b2ef5a59eca48dd0f4b888c8fa2ab9b87c2a0:
-    resolution: {tarball: https://codeload.github.com/tallao-ui/tallao/tar.gz/807b2ef5a59eca48dd0f4b888c8fa2ab9b87c2a0}
-    version: 0.8.0
+  tallao@0.8.5:
+    resolution: {integrity: sha512-YDmT4PmHLgblA1VgTBVj1/Gw1C9LHz1Hq5OWDvfW0/ET5H+N1Nmhzkue1ud7ZXG+yMDjkov2v1yK6z58xZnZ6Q==}
     engines: {node: '>=18'}
     hasBin: true
     peerDependencies:
@@ -1403,7 +1402,7 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript-eslint/types'
 
-  tallao@https://codeload.github.com/tallao-ui/tallao/tar.gz/807b2ef5a59eca48dd0f4b888c8fa2ab9b87c2a0(svelte@5.59.2):
+  tallao@0.8.5(svelte@5.59.2):
     dependencies:
       '@floating-ui/dom': 1.8.0
       svelte: 5.59.2

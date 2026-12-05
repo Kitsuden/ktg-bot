@@ -6,7 +6,7 @@
   Changes go to the definition as you type; the server's check follows.
 -->
 <script lang="ts">
-  import { Button, DiffView, Field, Input, SchemaForm, Select, Textarea, type JsonSchema } from "tallao";
+  import { Button, ColorPicker, DiffView, Field, Input, SchemaForm, Select, Textarea, type JsonSchema } from "tallao";
 
   import { GUARD_TEXT, problemsAt } from "#lib/dc/model.ts";
   import { GUARD_OPS, type Guard, type Step, type StepEntry } from "#lib/dc/types.ts";
@@ -103,6 +103,24 @@
     const readable = (key: string) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
     return fields.map((f) => ({ ...f, label: props[f.field]?.title ?? readable(f.field) }));
   });
+  // ── Embed colours: the form types them as text (a number, #rrggbb or a {{placeholder}}); a picker
+  // writes #rrggbb into the same field. A placeholder shows no colour until one is picked. ──
+  const embeds = $derived(Array.isArray(form.embeds) ? (form.embeds as Array<Record<string, unknown>>) : []);
+  /** Discord's own colours: blurple, green, yellow, fuchsia, red. */
+  const SWATCHES = ["#5865f2", "#57f287", "#fee75c", "#eb459e", "#ed4245"];
+  function hexOf(color: unknown): string | undefined {
+    if (typeof color === "number" && Number.isInteger(color) && color >= 0 && color <= 0xffffff) return `#${color.toString(16).padStart(6, "0")}`;
+    if (typeof color !== "string") return undefined;
+    const c = color.trim();
+    if (/^#?[0-9a-f]{6}$/i.test(c)) return `#${c.replace("#", "").toLowerCase()}`;
+    if (/^d{1,8}$/.test(c) && Number(c) <= 0xffffff) return `#${Number(c).toString(16).padStart(6, "0")}`;
+    return undefined;
+  }
+  function setColor(i: number, hex: string) {
+    const list = form.embeds as Array<Record<string, unknown>>;
+    if (list?.[i] && list[i].color !== hex) list[i].color = hex;
+  }
+
   const show = (v: unknown) => (typeof v === "object" && v !== null ? JSON.stringify(v) : undefined);
 </script>
 
@@ -150,6 +168,16 @@
     <SchemaForm {schema} bind:value={form} showSubmit={false} descriptions />
   {/if}
 
+  {#if embeds.length}
+    <div class="embed-colors">
+      {#each embeds as em, i (i)}
+        <Field label={t.embedColor(embeds.length === 1 ? null : i + 1)}>
+          <ColorPicker inline={false} swatches={SWATCHES} value={hexOf(em.color)} onchange={(v: string) => setColor(i, v)} />
+        </Field>
+      {/each}
+    </div>
+  {/if}
+
   {#each jsonFields as f (f)}
     <Field label={t.jsonField(f)} error={jsonBad[f] ? t.badJson : undefined}>
       <Textarea bind:value={json[f]} rows={6} mono spellcheck={false} />
@@ -163,10 +191,16 @@
       <code>{"{{var.<saved>}}"}</code> <code>{"{{server.name}}"}</code> <code>{"{{now.unix}}"}</code>
     </p>
     <p><code>{"{{var.coins|number}}"}</code> <code>{"{{user.name|upper}}"}</code> <code>{"{{input.name|default:anon}}"}</code></p>
+    <p>{t.rolePing}</p>
   </details>
 </div>
 
 <style>
+  .embed-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
   .edited {
     margin: 0 0 1rem;
     padding: 0.625rem 0.75rem;

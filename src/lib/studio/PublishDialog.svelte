@@ -6,6 +6,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Button, Checkbox, Dialog, Steps, toast, type StepStatus } from "tallao";
+  import { confetti } from "tallao/motion";
+
+  import { fx } from "#lib/ktg/fx.svelte.ts";
 
   import { messageOf } from "#lib/dc/api.ts";
 
@@ -59,6 +62,8 @@
     }
     busy = false;
     toast.success(t.publishedToast);
+    // The bot is live: a short burst, only with full effects (confetti() itself stays still under reduced motion).
+    if (fx.ambient) confetti({ count: 90, colors: ["#3dc1ea", "#9045e4", "#6189e8", "#ffffff"] });
   }
 </script>
 

@@ -136,7 +136,7 @@
           <ol>
             {#each studio.stepChanges.removed as step, i (i)}
               {@const info = studio.byDo.get(step.do)}
-              <li><FlowNode label={info?.label ?? step.do} description={summarize(step, info)} change="removed" changeLabel={t.review.removed} /></li>
+              <li><FlowNode label={info?.label ?? step.do} description={summarize(step, info, studio.words)} change="removed" changeLabel={t.review.removed} /></li>
             {/each}
           </ol>
         </section>
