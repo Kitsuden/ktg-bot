@@ -13,7 +13,7 @@
 #                       (empty: an in-memory demo)
 #   ORIGIN              the public origin KTG Bot is served at (adapter-node)
 
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -23,7 +23,7 @@ ARG KTG_BASE=""
 ENV KTG_BASE=${KTG_BASE}
 RUN pnpm build
 
-FROM node:22-alpine
+FROM node:25-alpine
 WORKDIR /app
 # The base path again: the healthcheck asks for the page under it.
 ARG KTG_BASE=""
