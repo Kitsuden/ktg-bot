@@ -15,7 +15,12 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+  # Patches of the Node line in use only. Odd majors (23, 25…) never become LTS, and the move to
+  # the next LTS (22 -> 24) is done by hand, with the engines field and the CI node-version.
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
