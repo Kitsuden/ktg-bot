@@ -1,0 +1,28 @@
+# Building the stack from checkouts (deploy/compose.yml): what ktg.yml leaves out.
+#
+# Paths come from deploy/.env and are absolute (`node deploy/stack.mjs prepare` writes them): in a
+# merged file, a relative path would be read from the Kitsuden checkout's folder.
+
+services:
+  kitsuden_api:
+    build:
+      additional_contexts:
+        # deploy/.kons: kons/kon-dc and kons/kon-dc-ee, gathered by `stack.mjs prepare`.
+        kons: ${KTG_KONS_CONTEXT:?run node deploy/stack.mjs prepare}
+      args:
+        KITSUDEN_KONS: ${KTG_KONS:-dc}
+
+  dc_gateway:
+    build:
+      context: ${KTG_KONS_CONTEXT:?run node deploy/stack.mjs prepare}/kons/kon-dc/gateway
+    image: ${KITSUDEN_INSTANCE:-ktg}/dc-gateway:local
+    # Built here: compose must never swap in a downloaded one under this name.
+    pull_policy: never
+
+  ktg_bot:
+    build:
+      context: ${KTG_DIR:?run node deploy/stack.mjs prepare}
+      args:
+        KTG_BASE: ${KTG_BASE:-}
+    image: ${KITSUDEN_INSTANCE:-ktg}/ktg-bot:local
+    pull_policy: never
