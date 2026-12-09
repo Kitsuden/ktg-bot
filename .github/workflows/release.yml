@@ -113,6 +113,20 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
 
+      # The release's compose names this image by digest, not only by its (movable) tag.
+      - name: Digest for the release folder
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p digest
+          printf 'panel=%s\n' "$DIGEST" > digest/panel
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-panel
+          path: digest/panel
+          retention-days: 1
+
   # ── Kitsuden with the kons inside, and its panel ──
   stack-images:
     name: Build and push ${{ matrix.image }}
@@ -137,23 +151,17 @@ jobs:
           persist-credentials: false
           path: ktg-bot
 
+      # deploy/pins.mjs checks pins.json, and that Kitsuden's release tag is the pinned commit.
       - name: Pins
         id: pins
-        run: |
-          node -e '
-            const p = require("./ktg-bot/deploy/pins.json");
-            if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(p.kitsuden)) throw new Error("pins.kitsuden: " + p.kitsuden);
-            if (!/^[0-9a-f]{40}$/.test(p.kons)) throw new Error("pins.kons must be a full commit SHA");
-            if (!p.konsList.every((k) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(k))) throw new Error("pins.konsList");
-            const out = [`kitsuden=v${p.kitsuden}`, `kons=${p.kons}`, `list=${p.konsList.join(",")}`];
-            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
-          '
+        run: node ktg-bot/deploy/pins.mjs
 
-      # Kitsuden at its release tag; the kons at a fixed commit. Both public, read only.
+      # Kitsuden and the kons at fixed commits: this job can write the registry, and a tag can be
+      # moved. Both public, read only.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Kitsuden/kitsuden
-          ref: ${{ steps.pins.outputs.kitsuden }}
+          ref: ${{ steps.pins.outputs.kitsuden_commit }}
           persist-credentials: false
           path: kitsuden
 
@@ -248,6 +256,20 @@ jobs:
       - name: Sign the image (keyless)
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
 
+      # The release's compose names this image by digest, not only by its (movable) tag.
+      - name: Digest for the release folder
+        env:
+          NAME: ${{ matrix.image }}
+        run: |
+          mkdir -p digest
+          printf '%s=%s\n' "$NAME" "$DIGEST" > "digest/$NAME"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.image }}
+          path: digest/${{ matrix.image }}
+          retention-days: 1
+
   # ── The release folder (one docker-compose.yml + install.sh) and the GitHub release ──
   # install.sh downloads `releases/latest/download/ktg-bot.tar.gz`: the asset names carry no version.
   bundle:
@@ -259,6 +281,8 @@ jobs:
     environment: release
     permissions:
       contents: write # the GitHub release
+      id-token: write # the release files' provenance
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -267,28 +291,44 @@ jobs:
 
       - name: Pinned Kitsuden
         id: pins
-        run: |
-          v=$(node -p 'require("./ktg-bot/deploy/pins.json").kitsuden')
-          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "pins.kitsuden is not a version: $v"; exit 1; }
-          echo "kitsuden=v$v" >> "$GITHUB_OUTPUT"
+        run: node ktg-bot/deploy/pins.mjs
 
+      # By commit: release.mjs imports Kitsuden's create-kitsuden in a job that can write the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Kitsuden/kitsuden
-          ref: ${{ steps.pins.outputs.kitsuden }}
+          ref: ${{ steps.pins.outputs.kitsuden_commit }}
           persist-credentials: false
           path: kitsuden
+
+      # The digests the publish and stack-images jobs pushed (panel, api, admin).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
 
       - name: Build and check the release folder
         env:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
-          node ktg-bot/deploy/release.mjs kitsuden dist/ktg-bot --version "$version"
+          set --
+          for f in digests/panel digests/api digests/admin; do set -- "$@" --digest "$(cat "$f")"; done
+          node ktg-bot/deploy/release.mjs kitsuden dist/ktg-bot --version "$version" "$@"
           (cd dist/ktg-bot && cp .env.example .env && docker compose config --quiet && rm .env)
           tar -C dist -czf dist/ktg-bot.tar.gz ktg-bot
           (cd dist && sha256sum ktg-bot.tar.gz > ktg-bot.tar.gz.sha256)
           cp ktg-bot/deploy/install.sh dist/install.sh
+
+      # The .sha256 next to the tarball only catches a broken download. This ties both files to this
+      # workflow run: gh attestation verify ktg-bot.tar.gz -R Kitsuden/ktg-bot
+      - name: Attest the release files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/ktg-bot.tar.gz
+            dist/install.sh
 
       - name: GitHub release
         env:

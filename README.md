@@ -187,7 +187,8 @@ docker compose up -d
   `.env` and the data (Docker volumes).
 - KTG Bot listens on 127.0.0.1:4420, Kitsuden's panel on :4422 and the API on :4421; Postgres and
   Valkey have no port on the host. Put a TLS proxy in front (Discord needs
-  `<KTG_ORIGIN>/api/dc/interactions` over public HTTPS) or set `BIND_ADDRESS`.
+  `<KTG_ORIGIN>/api/dc/interactions` over public HTTPS) or set `BIND_ADDRESS`, which opens KTG
+  Bot's port only: Kitsuden's API and panel follow `API_BIND_ADDRESS` and `ADMIN_BIND_ADDRESS`.
 - Options for `install.sh`: `KTG_DIR`, `KTG_VERSION`, `KTG_ORIGIN`, `DISCORD_*`, `KTG_NO_START=1`,
   `KTG_YES=1` (see the top of `deploy/install.sh`).
 
@@ -197,12 +198,15 @@ docker compose up -d
 | `ghcr.io/kitsuden/ktg-bot/api:<version>` | Kitsuden's API with kon-dc inside |
 | `ghcr.io/kitsuden/ktg-bot/admin:<version>` | Kitsuden's panel |
 
-How a release is made: `deploy/pins.json` names the Kitsuden release (its `v<x>` tag) and the
-kitsuden-kons commit kon-dc comes from. On a `v*` tag, `.github/workflows/release.yml` builds the
-three images, then `deploy/release.mjs` merges Kitsuden's `docker-compose.yml` (for images),
-`deploy/ktg.yml` and `deploy/ktg.images.yml` into the release's single `docker-compose.yml`, and the
-GitHub release carries `ktg-bot.tar.gz`, its `.sha256` and `install.sh`. CI builds the same folder on
-every pull request. Only the free edition is published: kon-dc-ee (KTG VIP) is private and kons ship
+How a release is made: `deploy/pins.json` names the Kitsuden release (its `v<x>` tag and the commit
+it points at, which `deploy/pins.mjs` checks) and the kitsuden-kons commit kon-dc comes from; both
+are checked out by commit. On a `v*` tag, `.github/workflows/release.yml` builds the three images,
+then `deploy/release.mjs` merges Kitsuden's `docker-compose.yml` (for images), `deploy/ktg.yml` and
+`deploy/ktg.images.yml` into the release's single `docker-compose.yml`, naming each image by its
+digest (`…:<version>@sha256:…`, so a moved tag never reaches a server). The GitHub release carries
+`ktg-bot.tar.gz`, its `.sha256` and `install.sh`, with a provenance attestation:
+`gh attestation verify ktg-bot.tar.gz -R Kitsuden/ktg-bot` (and the same for `install.sh`) proves
+they came from this repository's release workflow. CI builds the same folder on every pull request. Only the free edition is published: kon-dc-ee (KTG VIP) is private and kons ship
 as TypeScript, so it never goes in a public image. The published panel is built for the root of its
 host (`KTG_BASE` needs a build).
 

@@ -16,6 +16,10 @@
 #   KTG_YES=1        ask nothing (also when there is no terminal)
 set -eu
 
+# Everything runs inside main, called on the last line: a download cut short defines a function and
+# runs nothing, instead of running the first half of the script.
+main() {
+
 REPO="https://github.com/Kitsuden/ktg-bot"
 DIR="${KTG_DIR:-ktg-bot}"
 ASSET="ktg-bot.tar.gz"
@@ -72,7 +76,14 @@ else
   BASE="$REPO/releases/latest/download"
 fi
 work=$(mktemp -d 2>/dev/null || mktemp -d -t ktg-bot)
-trap 'rm -rf "$work"' EXIT INT TERM
+# On exit, Ctrl-C included: the temporary folder goes, and the terminal echoes again if the bot token
+# question was interrupted.
+cleanup() {
+  if [ "$ask_ok" = 1 ]; then stty echo </dev/tty 2>/dev/null || true; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 step "Downloading KTG Bot${KTG_VERSION:+ $KTG_VERSION}"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$work/$ASSET" "$BASE/$ASSET" || die "could not download $BASE/$ASSET"
@@ -186,3 +197,6 @@ fi
 say ""
 say "Folder: $DIR      Settings: .env      Logs: docker compose logs -f"
 [ -n "$(get_env .env DISCORD_BOT_TOKEN)" ] || say "The bot stays offline until DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY and DISCORD_BOT_TOKEN are in .env (then: docker compose up -d)."
+}
+
+main "$@"

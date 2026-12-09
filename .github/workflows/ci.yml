@@ -46,6 +46,7 @@ jobs:
         run: |
           node --check deploy/stack.mjs
           node --check deploy/release.mjs
+          node --check deploy/pins.mjs
 
       # With no KITSUDEN_API_URL the server runs the in-memory demo: every page must answer.
       - name: Smoke test (demo mode)
@@ -106,20 +107,23 @@ jobs:
 
       - name: Pinned Kitsuden
         id: pins
-        run: |
-          v=$(node -p 'require("./ktg-bot/deploy/pins.json").kitsuden')
-          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "pins.kitsuden is not a version: $v"; exit 1; }
-          echo "kitsuden=v$v" >> "$GITHUB_OUTPUT"
+        run: node ktg-bot/deploy/pins.mjs
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Kitsuden/kitsuden
-          ref: ${{ steps.pins.outputs.kitsuden }}
+          ref: ${{ steps.pins.outputs.kitsuden_commit }}
           persist-credentials: false
           path: kitsuden
 
+      # Made-up digests: the same rewrite a release makes, checked by the compose steps below.
       - name: Build the release folder
-        run: node ktg-bot/deploy/release.mjs kitsuden dist/ktg-bot --version 0.0.0-ci
+        run: |
+          node ktg-bot/deploy/release.mjs kitsuden dist/ktg-bot --version 0.0.0-ci \
+            --digest "panel=sha256:$(printf '1%.0s' $(seq 64))" \
+            --digest "api=sha256:$(printf '2%.0s' $(seq 64))" \
+            --digest "admin=sha256:$(printf '3%.0s' $(seq 64))"
+          grep -q '/api:0.0.0-ci@sha256:2222' dist/ktg-bot/docker-compose.yml
 
       - name: The compose loads with the example .env
         working-directory: dist/ktg-bot
