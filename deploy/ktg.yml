@@ -1,17 +1,13 @@
-# KTG Bot's additions to Kitsuden's docker-compose.yml (merged over it by deploy/compose.yml).
+# KTG Bot's additions to Kitsuden's docker-compose.yml, shared by both ways to run the stack:
 #
-# Paths here come from deploy/.env and are absolute (`node deploy/stack.mjs prepare` writes them):
-# in a merged file, a relative path would be read from the Kitsuden checkout's folder.
+#   deploy/compose.yml          + ktg.build.yml: builds the images from checkouts (`stack.mjs prepare`)
+#   compose.yml in the release  + ktg.images.yml: pulls the published images, builds nothing
+#
+# Nothing here builds or names an image: that is in the two files above.
 
 services:
   # ── The API: kon-dc (and kon-dc-ee) inside the image, Discord's settings, KTG Bot's origin ──
   kitsuden_api:
-    build:
-      additional_contexts:
-        # deploy/.kons: kons/kon-dc and kons/kon-dc-ee, gathered by `stack.mjs prepare`.
-        kons: ${KTG_KONS_CONTEXT:?run node deploy/stack.mjs prepare}
-      args:
-        KITSUDEN_KONS: ${KTG_KONS:-dc}
     environment:
       # KTG Bot forwards the person's session from its own origin: the API must accept it.
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3100,http://localhost:3101,http://localhost:4420}
@@ -46,11 +42,6 @@ services:
   # once DISCORD_BOT_TOKEN is set too, so a plain `up -d` starts it from then on (never without a token).
   dc_gateway:
     profiles: ["gateway"]
-    build:
-      context: ${KTG_KONS_CONTEXT}/kons/kon-dc/gateway
-    image: ${KITSUDEN_INSTANCE:-ktg}/dc-gateway:local
-    # Built here, never pulled: it holds the bot token.
-    pull_policy: never
     container_name: ${KITSUDEN_INSTANCE:-ktg}_dc_gateway
     restart: unless-stopped
     depends_on:
@@ -87,12 +78,6 @@ services:
 
   # ── KTG Bot: the panel people use, in front of the API ──
   ktg_bot:
-    build:
-      context: ${KTG_DIR:?run node deploy/stack.mjs prepare}
-      args:
-        KTG_BASE: ${KTG_BASE:-}
-    image: ${KITSUDEN_INSTANCE:-ktg}/ktg-bot:local
-    pull_policy: never
     container_name: ${KITSUDEN_INSTANCE:-ktg}_bot
     restart: unless-stopped
     depends_on:

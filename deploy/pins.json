@@ -1,0 +1,6 @@
+{
+  "$comment": "What a KTG Bot release is built from. kitsuden: the Kitsuden release (its git tag v<kitsuden> and the create-kitsuden version that scaffolds Postgres, Valkey and the rest). kons: the kitsuden-kons commit kon-dc and its gateway come from.",
+  "kitsuden": "0.9.5-beta",
+  "kons": "742db977ee56e0d1f96d49167520193f7bb72c13",
+  "konsList": ["dc"]
+}

@@ -1,0 +1,17 @@
+# Running the stack from the published images (the release's compose.yml): what ktg.yml leaves out.
+#
+# The API and the panel are named by KITSUDEN_API_IMAGE and KITSUDEN_ADMIN_IMAGE in .env
+# (ghcr.io/kitsuden/ktg-bot/api and /admin: Kitsuden's own images with kon-dc inside).
+# KTG_IMAGE_TAG is the release these files came with; `stack.mjs init` writes it.
+#
+# KTG Bot's panel is built for the root of its host: KTG_BASE (a path prefix) needs the build
+# from a checkout (deploy/compose.yml).
+
+services:
+  dc_gateway:
+    image: ghcr.io/kitsuden/ktg-bot/gateway:${KTG_IMAGE_TAG:?run node stack.mjs init}
+    pull_policy: missing
+
+  ktg_bot:
+    image: ghcr.io/kitsuden/ktg-bot:${KTG_IMAGE_TAG:?run node stack.mjs init}
+    pull_policy: missing

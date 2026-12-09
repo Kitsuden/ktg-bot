@@ -4,4 +4,5 @@ build/
 .env
 .env.*
 !.env.example
+!.env.images.example
 deploy/.kons/

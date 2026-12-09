@@ -156,8 +156,38 @@ pnpm build && node build                         # the production server (adapte
 
 ## Package it
 
-**Everything with one command** (`deploy/`): Kitsuden's API, panel, Postgres, Valkey and backups,
-kon-dc (and kon-dc-ee for KTG VIP) built into the API image, the Discord gateway, and KTG Bot.
+**Everything from published images** (nothing is built): each release attaches
+`ktg-bot-<version>.tar.gz` with the compose files and `stack.mjs`. Needs Docker Compose 2.24+ and
+Node 22.
+
+```bash
+tar xzf ktg-bot-0.2.0.tar.gz && cd ktg-bot-0.2.0
+node stack.mjs init     # Kitsuden's compose and .env with fresh secrets (npm create kitsuden), then KTG's settings
+# fill DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY and DISCORD_BOT_TOKEN in .env
+node stack.mjs up       # pulls, starts, creates the first administrator and the gateway's key
+docker compose up -d    # every day after that
+```
+
+| Image | What |
+|---|---|
+| `ghcr.io/kitsuden/ktg-bot:<version>` | KTG Bot |
+| `ghcr.io/kitsuden/ktg-bot/api:<version>` | Kitsuden's API with kon-dc inside |
+| `ghcr.io/kitsuden/ktg-bot/admin:<version>` | Kitsuden's panel |
+| `ghcr.io/kitsuden/ktg-bot/gateway:<version>` | kon-dc's Discord gateway worker |
+
+- `deploy/pins.json` says what a release is built from: the Kitsuden release (its `v<x>` tag, and
+  the `create-kitsuden` version `init` runs) and the kitsuden-kons commit kon-dc comes from.
+  `.github/workflows/release.yml` builds the four images and the tarball on a `v*` tag.
+- Only the free edition: kon-dc-ee (KTG VIP) is private and kons ship as TypeScript, so it never
+  goes in a public image. For KTG VIP, build from checkouts (below).
+- `init` takes `--instance`, `--api-port`, `--admin-port`, `--ktg-port`, `--db-port` and
+  `--valkey-port` (defaults: ktg, 3100, 3101, 4420, 5442, 6390). `.env` holds every secret: keep
+  a copy, never commit it.
+- The published panel is built for the root of its host (`KTG_BASE` needs a build).
+
+**Everything built from checkouts** (`deploy/`): Kitsuden's API, panel, Postgres, Valkey and
+backups, kon-dc (and kon-dc-ee for KTG VIP) built into the API image, the Discord gateway, and KTG
+Bot.
 
 ```bash
 node deploy/stack.mjs prepare --kitsuden ../ktg-kitsuden --kons ../kitsuden-kons [--ee ../kon-dc-ee]

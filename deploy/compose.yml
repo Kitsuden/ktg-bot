@@ -29,4 +29,5 @@ include:
   - path:
       - ${KITSUDEN_DIR:?run node deploy/stack.mjs prepare}/docker-compose.yml
       - ./ktg.yml
+      - ./ktg.build.yml
     env_file: ./.env
