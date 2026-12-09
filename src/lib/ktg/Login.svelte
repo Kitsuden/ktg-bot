@@ -30,6 +30,11 @@
   a backup code when the phone is not at hand). The password leaves memory as soon as the first
   step is done. In the demo anything gets in.
 
+  The first run: while the deployment has no administrator, the screen asks for one instead (name,
+  email, password and the one-time setup code from the API's log, which install.sh prints as a link:
+  `<origin>/login#setup-token=…`). The code comes in the address's fragment, which no server or log
+  ever sees, and leaves the address bar as soon as it is read.
+
   Motion follows one rule: 150–300 ms, and only to answer the person (focus, hover, a mistake, the
   fold opening). The only idle motion is the eye's slow breath, and none of it under reduced motion.
 -->
@@ -51,8 +56,15 @@
   const auth = app.auth;
   const demo = auth.mode === "demo";
   const words = { refused: t.refused, noUsername: t.noUsername, tooMany: t.tooMany };
+  const firstWords = { ...words, badToken: t.firstBadToken, taken: t.firstTaken, badEmail: t.firstBadEmail, badPassword: t.firstBadPassword, emailTaken: t.firstEmailTaken };
+  /** Where the setup code is, for whoever lost the installer's link. */
+  const TOKEN_COMMAND = 'docker compose logs kitsuden_api | grep -A4 "No administrator"';
 
-  let step = $state<"account" | "second-factor">("account");
+  let step = $state<"account" | "second-factor" | "first-admin">("account");
+  /** The first run: the administrator's name, and the setup code (from the link, or pasted). */
+  let adminName = $state("");
+  let setupToken = $state("");
+  let tokenRequired = $state(true);
   /** On the second step: a backup code instead of the authenticator's. */
   let backup = $state(false);
   let email = $state("");
@@ -114,7 +126,19 @@
   }
 
   onMount(() => {
-    if (!demo) void auth.hostedSignIn().then((url) => (discordUrl = url));
+    // The installer's link carries the setup code in the fragment: read it, then drop it from the
+    // address bar (and from history) so it is not left on screen or in a bookmark.
+    const fromLink = /^#setup-token=([A-Za-z0-9_-]{20,})$/.exec(location.hash)?.[1];
+    if (location.hash.startsWith("#setup-token=")) history.replaceState(history.state, "", location.pathname + location.search);
+    if (!demo) {
+      void auth.firstRun().then((run) => {
+        if (!run.needed) return;
+        tokenRequired = run.tokenRequired;
+        setupToken = fromLink ?? "";
+        step = "first-admin";
+      });
+      void auth.hostedSignIn().then((url) => (discordUrl = url));
+    }
     // Back from Discord with the browser's back button: the page returns from the cache, waiting.
     const back = (e: PageTransitionEvent) => e.persisted && (leaving = false);
     addEventListener("pageshow", back);
@@ -147,17 +171,24 @@
     e.preventDefault();
     if (busy) return;
     // The kit's own message, not the browser's bubble: the form is novalidate.
-    const missing = step === "account" ? !email.trim() || !password : !code.trim();
+    const missing =
+      step === "first-admin" ? !adminName.trim() || !email.trim() || !password || (tokenRequired && !setupToken.trim()) : step === "account" ? !email.trim() || !password : !code.trim();
     if (missing) {
-      refuse(step === "account" ? t.missing : t.missingCode);
+      refuse(step === "first-admin" ? t.firstMissing : step === "account" ? t.missing : t.missingCode);
       return;
     }
     error = "";
     busy = true;
     try {
-      const r = step === "account" ? await auth.signIn(email.trim(), password, remember, words) : await auth.secondFactor(code.trim(), trust, backup, words);
+      const r =
+        step === "first-admin"
+          ? await auth.createAdmin({ name: adminName.trim(), email: email.trim(), password, setupToken: setupToken.trim() }, firstWords)
+          : step === "account"
+            ? await auth.signIn(email.trim(), password, remember, words)
+            : await auth.secondFactor(code.trim(), trust, backup, words);
       if (r.kind === "done") {
         password = "";
+        setupToken = "";
         enter();
       } else if (r.kind === "second-factor") {
         // The password did its part: it does not wait in memory for the code.
@@ -165,6 +196,11 @@
         step = "second-factor";
       } else {
         refuse(r.message);
+        // Someone else created the administrator meanwhile: back to the plain sign-in.
+        if (step === "first-admin" && r.message === t.firstTaken) {
+          step = "account";
+          setupToken = "";
+        }
       }
     } catch {
       refuse(app.t.loadFailed);
@@ -182,7 +218,7 @@
 <svelte:element
   this={app.sessionEnded ? "div" : "main"}
   class="login"
-  class:opened={staffOpen || step === "second-factor"}
+  class:opened={staffOpen || step !== "account"}
   {@attach fx.ambient ? lean : undefined}
 >
   <!-- The portrait: the robot facing left on a wide screen (the pane is on the left), facing right
@@ -257,6 +293,30 @@
                 <p class="first">{t.forgot}</p>
               </div>
             {/if}
+          {:else if step === "first-admin"}
+            <header>
+              <h1>{t.firstTitle}</h1>
+              <p>{t.firstLead}</p>
+            </header>
+            <div class="staff-fields">
+              <Field label={t.firstName} class="float-field">
+                <Input type="text" bind:value={adminName} placeholder=" " autocomplete="name" maxlength={120} required />
+              </Field>
+              <Field label={t.firstEmail} class="float-field">
+                <Input type="email" bind:value={email} placeholder=" " autocomplete="email" autocapitalize="none" spellcheck="false" maxlength={254} required />
+              </Field>
+              <Field label={t.firstPassword} class="float-field">
+                <PasswordInput bind:value={password} placeholder=" " toggleLabel={t.show} autocomplete="new-password" minlength={8} maxlength={256} required />
+              </Field>
+              {#if tokenRequired}
+                <Field label={t.firstToken} class="float-field">
+                  <Input type="text" bind:value={setupToken} placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" maxlength={128} required />
+                </Field>
+                {#if !setupToken}
+                  <p class="first">{t.firstTokenHint} <code>{TOKEN_COMMAND}</code></p>
+                {/if}
+              {/if}
+            </div>
           {:else}
             <header>
               <h1>{t.secondFactorTitle}</h1>
@@ -276,9 +336,9 @@
 
       {#if error}<div transition:slide={{ duration: quick(180) }}><Alert variant="error">{error}</Alert></div>{/if}
 
-      {#if step === "second-factor" || !hasDiscord || staffOpen}
+      {#if step !== "account" || !hasDiscord || staffOpen}
         <Button type="submit" variant="primary" size="lg" loading={busy} class="submit">
-          {busy ? t.signingIn : step === "account" ? t.submit : t.verify}
+          {#if step === "first-admin"}{busy ? t.firstCreating : t.firstSubmit}{:else}{busy ? t.signingIn : step === "account" ? t.submit : t.verify}{/if}
         </Button>
       {/if}
       {#if step === "second-factor"}
@@ -825,6 +885,18 @@
     font-size: 0.9375rem;
     line-height: 1.5;
     color: rgb(var(--ta-text-dim));
+  }
+  .first code {
+    display: block;
+    margin-top: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    font-family: var(--k-font-mono, ui-monospace, monospace);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+    color: #fff;
+    background: rgb(0 0 0 / 0.35);
+    border-radius: 0.5rem;
+    user-select: all;
   }
   /* The staff's door, folded: a quiet link and who it is for. */
   .staff {

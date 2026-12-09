@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /**
- * KTG Bot's whole stack (deploy/compose.yml): prepare it once, then start it with one command.
+ * KTG Bot's stack BUILT FROM CHECKOUTS (deploy/compose.yml): for working on KTG Bot, Kitsuden or the
+ * kons, and for KTG VIP (kon-dc-ee and its branded bots, which need the Go gateway worker).
+ *
+ * Not the way to install KTG Bot: a server runs a release, with only Docker (deploy/install.sh and
+ * the docker-compose.yml that deploy/release.mjs makes; see the README).
  *
  *   node deploy/stack.mjs prepare [--kitsuden <dir>] [--kons <dir>] [--ee <dir>]
  *       Writes deploy/.env (paths and ports), gathers kon-dc (and kon-dc-ee) into deploy/.kons,
@@ -15,20 +19,6 @@
  *       environment of this command (never in deploy/.env) answer the questions.
  *   node deploy/stack.mjs status | down | logs [service]
  *
- * The same script runs the stack from the published images, with nothing built. A release
- * ships it inside ktg-bot-<version>.tar.gz (made by `pack`), where it is `node stack.mjs`:
- *
- *   node deploy/stack.mjs pack <out-dir> --version <x.y.z>
- *       Writes <out-dir>/ktg-bot-<version>/: compose.yml (from compose.images.yml), ktg.yml,
- *       ktg.images.yml, this script, the KTG part of .env and release.json (from pins.json).
- *   node stack.mjs init [--instance ktg] [--api-port 3100] [--admin-port 3101] [--ktg-port 4420]
- *                       [--db-port 5442] [--valkey-port 6390]
- *       Runs `npm create kitsuden@<pins.kitsuden>` for Kitsuden's compose and its .env with fresh
- *       secrets, pointed at ghcr.io/kitsuden/ktg-bot/{api,admin}:<version> (Kitsuden with kon-dc
- *       inside), then adds KTG's settings to that .env. KTG_CREATE_KITSUDEN=<path to
- *       create-kitsuden's bin> uses a local copy instead of npm.
- *   node stack.mjs up | setup | status | logs | down     (as above; `up` pulls instead of building)
- *
  * No dependencies: Node 22 and Docker Compose 2.24 or later.
  */
 import { spawnSync } from "node:child_process";
@@ -36,10 +26,7 @@ import {
   cpSync,
   existsSync,
   lstatSync,
-  mkdirSync,
-  readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -54,11 +41,7 @@ const ENV = join(DEPLOY, ".env");
 const KONS = join(DEPLOY, ".kons");
 const COMPOSE = ["compose", "-f", join(DEPLOY, "compose.yml")];
 const slash = (p) => p.replaceAll("\\", "/");
-// A release folder (pack wrote release.json): published images, nothing to build or prepare.
-const RELEASE_FILE = join(DEPLOY, "release.json");
-const IMAGES = existsSync(RELEASE_FILE);
-const SELF = IMAGES ? "node stack.mjs" : "node deploy/stack.mjs";
-const REGISTRY = "ghcr.io/kitsuden/ktg-bot";
+const SELF = "node deploy/stack.mjs";
 
 // ── deploy/.env: read and update in place, keeping comments and order ──
 function readEnv() {
@@ -164,117 +147,6 @@ function prepare() {
   else console.log("  Next: node deploy/stack.mjs up");
 }
 
-// ── pack: the release folder (run from the checkout, by CI) ──
-function pack() {
-  if (IMAGES) fail("pack runs from a KTG Bot checkout (deploy/stack.mjs), not from a release folder.");
-  const out = process.argv[3];
-  const version = arg("version");
-  if (!out || out.startsWith("--")) fail("usage: node deploy/stack.mjs pack <out-dir> --version <x.y.z>");
-  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version ?? "")) fail(`--version must be x.y.z (got ${version}).`);
-  const pins = JSON.parse(readFileSync(join(DEPLOY, "pins.json"), "utf8"));
-  const dir = join(resolve(out), `ktg-bot-${version}`);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  for (const [from, to] of [
-    ["compose.images.yml", "compose.yml"],
-    ["ktg.yml", "ktg.yml"],
-    ["ktg.images.yml", "ktg.images.yml"],
-    ["stack.mjs", "stack.mjs"],
-    [".env.images.example", ".env.ktg.example"],
-  ])
-    cpSync(join(DEPLOY, from), join(dir, to));
-  const release = { version, kitsuden: pins.kitsuden, kons: pins.kons, konsList: pins.konsList, registry: REGISTRY };
-  writeFileSync(join(dir, "release.json"), `${JSON.stringify(release, null, 2)}\n`);
-  writeFileSync(join(dir, ".gitignore"), ".env\n");
-  writeFileSync(
-    join(dir, "README.md"),
-    `# KTG Bot ${version}
-
-Everything runs from published images; nothing is built here. Needs Docker Compose 2.24+ and Node 22.
-
-\`\`\`sh
-node stack.mjs init     # Kitsuden ${pins.kitsuden}'s compose and .env (fresh secrets), then KTG's settings
-# fill DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY and DISCORD_BOT_TOKEN in .env
-node stack.mjs up       # pulls, starts, creates the first administrator and the gateway's key
-\`\`\`
-
-Then \`docker compose up -d\` and \`docker compose down\`. The data stays in Docker volumes.
-
-| Image | What |
-|---|---|
-| ${REGISTRY}/api:${version} | Kitsuden ${pins.kitsuden} with ${pins.konsList.map((k) => `kon-${k}`).join(", ")} inside |
-| ${REGISTRY}/admin:${version} | Kitsuden's panel |
-| ${REGISTRY}/gateway:${version} | The Discord gateway worker |
-| ${REGISTRY}:${version} | KTG Bot |
-
-\`.env\` holds the database password and every secret: keep a copy, never commit it.
-`,
-  );
-  console.log(`✓ ${dir}`);
-}
-
-// ── init: Kitsuden's compose and .env, then KTG's settings (in a release folder) ──
-function init() {
-  if (!IMAGES) fail("init runs in a release folder (ktg-bot-<version>/stack.mjs). From a checkout: node deploy/stack.mjs prepare");
-  if (existsSync(join(DEPLOY, "kitsuden.yml")) || existsSync(ENV))
-    fail("Already initialized: kitsuden.yml or .env is here. Use `node stack.mjs up`.");
-  const release = JSON.parse(readFileSync(RELEASE_FILE, "utf8"));
-  const port = (name, d) => {
-    const v = arg(name) ?? String(d);
-    if (!/^\d+$/.test(v) || +v < 1 || +v > 65535) fail(`--${name}: not a port (${v})`);
-    return v;
-  };
-  const ports = {
-    api: port("api-port", 3100),
-    admin: port("admin-port", 3101),
-    db: port("db-port", 5442),
-    valkey: port("valkey-port", 6390),
-    ktg: port("ktg-port", 4420),
-  };
-  const instance = arg("instance") ?? "ktg";
-  if (!/^[a-z0-9][a-z0-9_-]*$/.test(instance)) fail(`--instance: lowercase letters, digits, - and _ (got ${instance})`);
-
-  // create-kitsuden refuses a folder that is not empty: scaffold beside, then move the files in.
-  const tmp = join(DEPLOY, ".kitsuden-scaffold");
-  rmSync(tmp, { recursive: true, force: true });
-  const options = [
-    "--registry", release.registry,
-    "--image-tag", release.version,
-    "--instance", instance,
-    "--api-port", ports.api,
-    "--admin-port", ports.admin,
-    "--db-port", ports.db,
-    "--valkey-port", ports.valkey,
-    "--yes",
-  ];
-  const local = process.env.KTG_CREATE_KITSUDEN;
-  console.log(`→ create-kitsuden ${local ? `(${local})` : `@${release.kitsuden}`}`);
-  if (local) run(process.execPath, [local, tmp, ...options]);
-  else run("npx", ["--yes", `create-kitsuden@${release.kitsuden}`, tmp, ...options]);
-  if (!existsSync(join(tmp, "docker-compose.yml")) || !existsSync(join(tmp, ".env")))
-    fail("create-kitsuden wrote no docker-compose.yml or .env.");
-  // Kitsuden's compose as kitsuden.yml: compose.yml (which includes it) is then the only file
-  // `docker compose` finds here.
-  for (const name of readdirSync(tmp))
-    if (name !== ".gitignore") renameSync(join(tmp, name), join(DEPLOY, name === "docker-compose.yml" ? "kitsuden.yml" : name));
-  rmSync(tmp, { recursive: true, force: true });
-
-  // KTG's part after Kitsuden's, then the values that depend on this machine.
-  writeFileSync(ENV, readFileSync(ENV, "utf8").trimEnd() + "\n" + readFileSync(join(DEPLOY, ".env.ktg.example"), "utf8"));
-  const ktgOrigin = `http://localhost:${ports.ktg}`;
-  const origins = new Set((readEnv().ALLOWED_ORIGINS || "").split(",").filter(Boolean));
-  origins.add(ktgOrigin);
-  writeEnv({
-    KTG_IMAGE_TAG: release.version,
-    KTG_KONS: release.konsList.join(","),
-    KTG_PORT: ports.ktg,
-    KTG_ORIGIN: ktgOrigin,
-    ALLOWED_ORIGINS: [...origins].join(","),
-  });
-  console.log(`\n✓ .env written (instance ${instance}; KTG Bot on ${ktgOrigin}). It holds every secret: keep a copy.`);
-  console.log("  Fill DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY and DISCORD_BOT_TOKEN in .env, then: node stack.mjs up");
-}
-
 // ── HTTP against the API, with an admin session ──
 const env = () => readEnv();
 const apiBase = () => `http://127.0.0.1:${env().API_PORT || 3100}`;
@@ -376,7 +248,7 @@ async function setup() {
     const list = await api("GET", `/api/v1/agents/${id}/keys`);
     for (const old of list.data?.keys ?? []) if (old.id !== k.data.key.id && !old.revokedAt) await api("POST", `/api/v1/agents/${id}/keys/${old.id}/revoke`);
     writeEnv({ DISCORD_GATEWAY_AGENT_KEY: k.data.apiKey });
-    console.log(`✓ the gateway's key is in ${IMAGES ? "" : "deploy/"}.env`);
+    console.log("✓ the gateway's key is in deploy/.env");
   }
 }
 
@@ -402,11 +274,10 @@ function gatewayProfile() {
 
 const cmd = process.argv[2];
 const dockerCompose = (...a) => run("docker", [...COMPOSE, ...a]);
-const needEnv = () => existsSync(ENV) || fail(IMAGES ? "No .env yet: node stack.mjs init" : "No deploy/.env yet: node deploy/stack.mjs prepare");
+const needEnv = () => existsSync(ENV) || fail("No deploy/.env yet: node deploy/stack.mjs prepare");
 // The images this stack builds must carry names of their own: Kitsuden's compose defaults to the
 // published ghcr.io/kitsuden tags, which another Kitsuden on this machine may run.
 const ownImages = () => {
-  if (IMAGES) return; // the release's own published images, by design
   const e = env();
   for (const k of ["KITSUDEN_API_IMAGE", "KITSUDEN_ADMIN_IMAGE"])
     if (!e[k] || e[k].startsWith("ghcr.io/kitsuden/"))
@@ -415,21 +286,13 @@ const ownImages = () => {
 
 switch (cmd) {
   case "prepare":
-    if (IMAGES) fail("This is a release folder: nothing to prepare. Use node stack.mjs init");
     prepare();
-    break;
-  case "pack":
-    pack();
-    break;
-  case "init":
-    init();
     break;
   case "up": {
     needEnv();
     ownImages();
     gatewayProfile();
-    // A release pulls its images; a checkout builds them.
-    const start = () => (IMAGES ? (dockerCompose("pull", "--ignore-buildable"), dockerCompose("up", "-d")) : dockerCompose("up", "-d", "--build"));
+    const start = () => dockerCompose("up", "-d", "--build");
     start();
     // Once: the administrator, the kons and the gateway's key. A later `up` asks for nothing.
     if (!env().DISCORD_GATEWAY_AGENT_KEY) await setup();
@@ -437,7 +300,7 @@ switch (cmd) {
     else {
       // Its profile is off: stop a gateway left running from before (without a token it only restarts).
       run("docker", [...COMPOSE, "--profile", "gateway", "stop", "dc_gateway"], { allowFail: true, stdio: "ignore" });
-      console.log(`\nDISCORD_BOT_TOKEN is empty: the gateway stays off. Set it in ${IMAGES ? "" : "deploy/"}.env, then \`${SELF} up\` again.`);
+      console.log(`\nDISCORD_BOT_TOKEN is empty: the gateway stays off. Set it in deploy/.env, then \`${SELF} up\` again.`);
     }
     summary();
     break;
@@ -459,9 +322,5 @@ switch (cmd) {
     dockerCompose("down");
     break;
   default:
-    console.log(
-      IMAGES
-        ? "usage: node stack.mjs init | up | setup | status | logs [service] | down"
-        : "usage: node deploy/stack.mjs prepare | pack <out-dir> --version <x.y.z> | up | setup | status | logs [service] | down",
-    );
+    console.log("usage: node deploy/stack.mjs prepare | up | setup | status | logs [service] | down");
 }

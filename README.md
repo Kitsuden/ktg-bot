@@ -119,7 +119,9 @@ darkened until text reads), and reduced motion is respected.
 
 - The browser calls `<base>/api/dc/*`, `<base>/api/dc-ee/*` and a fixed list of the core's account
   routes (`AUTH_ROUTES` in `src/hooks.server.ts`: signing in and out, the second factor, the session,
-  and the account page's name, password and devices, each with its one method) on KTG Bot's own
+  and the account page's name, password and devices, each with its one method) and its two first-run
+  routes (`SYSTEM_ROUTES`: `GET /api/system/init-check` and `POST /api/system/setup`, which the core
+  guards with the one-time setup token and refuses once an administrator exists) on KTG Bot's own
   origin. KTG Bot's server forwards **only** those to `KITSUDEN_API_URL`, with the person's cookie,
   and never adds a credential. Kitsuden decides every call as it does for its admin. Other paths,
   other methods, dot segments and encoded slashes are refused.
@@ -154,38 +156,62 @@ pnpm build && node build                         # the production server (adapte
 
 `?lang=en` or `?lang=es` picks the language; otherwise `Accept-Language` does.
 
-## Package it
+## Install it
 
-**Everything from published images** (nothing is built): each release attaches
-`ktg-bot-<version>.tar.gz` with the compose files and `stack.mjs`. Needs Docker Compose 2.24+ and
-Node 22.
+On a server with Docker (Compose v2) and nothing else:
 
 ```bash
-tar xzf ktg-bot-0.2.0.tar.gz && cd ktg-bot-0.2.0
-node stack.mjs init     # Kitsuden's compose and .env with fresh secrets (npm create kitsuden), then KTG's settings
-# fill DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY and DISCORD_BOT_TOKEN in .env
-node stack.mjs up       # pulls, starts, creates the first administrator and the gateway's key
-docker compose up -d    # every day after that
+curl -fsSL https://github.com/Kitsuden/ktg-bot/releases/latest/download/install.sh | sh
 ```
+
+It downloads the latest release into `./ktg-bot` (checking its SHA-256), asks for the address people
+will open and the three Discord values (Application ID, Public Key, bot token; any of them can wait),
+starts everything and prints a link that creates the first administrator in the browser. By hand it
+is the same three steps:
+
+```bash
+curl -fsSLO https://github.com/Kitsuden/ktg-bot/releases/latest/download/ktg-bot.tar.gz
+tar xzf ktg-bot.tar.gz && cd ktg-bot && cp .env.example .env   # fill the three DISCORD_* values
+docker compose up -d
+```
+
+- **No secrets to write.** The first start generates the database, Valkey, auth and encryption
+  secrets into a Docker volume (`kitsuden_secrets`); `.env` holds only settings and the bot token.
+- **kon-dc is on from the first start** (`KITSUDEN_ENABLE_KONS`), and **Discord's gateway runs inside
+  the API** (`DISCORD_GATEWAY=worker`): no agent key to create and no extra container. Until
+  `DISCORD_BOT_TOKEN` is set it stays offline.
+- **The first administrator** is created on KTG Bot's own sign-in screen, which shows "Crea tu
+  administrador" while there is none. It needs the one-time setup code the API prints in its log
+  (`install.sh` puts it in the link's fragment, which never reaches a server or a log).
+- **Updating**: run `install.sh` again in the same folder. It replaces the release files and keeps
+  `.env` and the data (Docker volumes).
+- KTG Bot listens on 127.0.0.1:4420, Kitsuden's panel on :4422 and the API on :4421; Postgres and
+  Valkey have no port on the host. Put a TLS proxy in front (Discord needs
+  `<KTG_ORIGIN>/api/dc/interactions` over public HTTPS) or set `BIND_ADDRESS`.
+- Options for `install.sh`: `KTG_DIR`, `KTG_VERSION`, `KTG_ORIGIN`, `DISCORD_*`, `KTG_NO_START=1`,
+  `KTG_YES=1` (see the top of `deploy/install.sh`).
 
 | Image | What |
 |---|---|
 | `ghcr.io/kitsuden/ktg-bot:<version>` | KTG Bot |
 | `ghcr.io/kitsuden/ktg-bot/api:<version>` | Kitsuden's API with kon-dc inside |
 | `ghcr.io/kitsuden/ktg-bot/admin:<version>` | Kitsuden's panel |
-| `ghcr.io/kitsuden/ktg-bot/gateway:<version>` | kon-dc's Discord gateway worker |
 
-- `deploy/pins.json` says what a release is built from: the Kitsuden release (its `v<x>` tag, and
-  the `create-kitsuden` version `init` runs) and the kitsuden-kons commit kon-dc comes from.
-  `.github/workflows/release.yml` builds the four images and the tarball on a `v*` tag.
-- Only the free edition: kon-dc-ee (KTG VIP) is private and kons ship as TypeScript, so it never
-  goes in a public image. For KTG VIP, build from checkouts (below).
-- `init` takes `--instance`, `--api-port`, `--admin-port`, `--ktg-port`, `--db-port` and
-  `--valkey-port` (defaults: ktg, 3100, 3101, 4420, 5442, 6390). `.env` holds every secret: keep
-  a copy, never commit it.
-- The published panel is built for the root of its host (`KTG_BASE` needs a build).
+How a release is made: `deploy/pins.json` names the Kitsuden release (its `v<x>` tag) and the
+kitsuden-kons commit kon-dc comes from. On a `v*` tag, `.github/workflows/release.yml` builds the
+three images, then `deploy/release.mjs` merges Kitsuden's `docker-compose.yml` (for images),
+`deploy/ktg.yml` and `deploy/ktg.images.yml` into the release's single `docker-compose.yml`, and the
+GitHub release carries `ktg-bot.tar.gz`, its `.sha256` and `install.sh`. CI builds the same folder on
+every pull request. Only the free edition is published: kon-dc-ee (KTG VIP) is private and kons ship
+as TypeScript, so it never goes in a public image. The published panel is built for the root of its
+host (`KTG_BASE` needs a build).
 
-**Everything built from checkouts** (`deploy/`): Kitsuden's API, panel, Postgres, Valkey and
+## Build it from checkouts
+
+For working on KTG Bot, Kitsuden or the kons, and for KTG VIP (kon-dc-ee's branded bots need the Go
+gateway worker, which this stack runs instead of the in-API one).
+
+Everything built from checkouts (`deploy/`): Kitsuden's API, panel, Postgres, Valkey and
 backups, kon-dc (and kon-dc-ee for KTG VIP) built into the API image, the Discord gateway, and KTG
 Bot.
 
@@ -238,7 +264,7 @@ filesystem and no capabilities, and is published on loopback.
 | `src/lib/ktg/` | The app: state (`app.svelte.ts`), the shell, module groups and Spanish texts (`modules.ts`), schema dressing for forms (`schema.ts`), the Discord message preview, the theme |
 | `src/lib/studio/` | The command editor (KTG Studio): circuit of steps, simulation, inspector, AI dock, publish |
 | `src/lib/dc/` | The data layer: kon-dc's route types, the HTTP client and the demo (one `DcApi` interface), the account (`auth.ts`, one `AuthApi` for Kitsuden and the demo), the blueprint model |
-| `src/hooks.server.ts` | The proxy to kon-dc, kon-dc-ee and the core's account routes, the security headers, and the language |
+| `src/hooks.server.ts` | The proxy to kon-dc, kon-dc-ee, the core's account routes and its two first-run routes, the security headers, and the language |
 
 ## Not done yet
 

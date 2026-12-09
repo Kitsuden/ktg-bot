@@ -1,17 +1,38 @@
-# Running the stack from the published images (the release's compose.yml): what ktg.yml leaves out.
+# The release's additions on top of ktg.yml: published images, Discord's gateway inside the API.
 #
-# The API and the panel are named by KITSUDEN_API_IMAGE and KITSUDEN_ADMIN_IMAGE in .env
-# (ghcr.io/kitsuden/ktg-bot/api and /admin: Kitsuden's own images with kon-dc inside).
-# KTG_IMAGE_TAG is the release these files came with; `stack.mjs init` writes it.
+# Not used on its own: `deploy/release.mjs` merges Kitsuden's docker-compose.yml (for images), ktg.yml
+# and this file into the single docker-compose.yml a release ships. __KTG_VERSION__ is the release.
 #
-# KTG Bot's panel is built for the root of its host: KTG_BASE (a path prefix) needs the build
-# from a checkout (deploy/compose.yml).
+# KTG Bot's panel is built for the root of its host: KTG_BASE (a path prefix) needs the build from a
+# checkout (deploy/compose.yml).
 
 services:
-  dc_gateway:
-    image: ghcr.io/kitsuden/ktg-bot/gateway:${KTG_IMAGE_TAG:?run node stack.mjs init}
-    pull_policy: missing
+  kitsuden_api:
+    environment:
+      # Discord's gateway runs inside the API, as the core kon worker `dc:gateway`: no agent key and
+      # no extra container. Until DISCORD_BOT_TOKEN is set it stays closed (one warning in the log).
+      # KTG VIP's branded bots need the Go gateway instead: that is the stack built from checkouts.
+      - DISCORD_GATEWAY=worker
+      # People sign in on KTG Bot's address (its server forwards the account routes), and Kitsuden's
+      # own panel stays reachable on ADMIN_URL.
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-${KTG_ORIGIN:-http://localhost:4420}}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-${KTG_ORIGIN:-http://localhost:4420},${ADMIN_URL:-http://localhost:4422}}
+      - ADMIN_URL=${ADMIN_URL:-http://localhost:4422}
+    ports: !override
+      - "${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-4421}:3000"
+
+  kitsuden_admin:
+    ports: !override
+      - "${BIND_ADDRESS:-127.0.0.1}:${ADMIN_PORT:-4422}:8080"
+
+  # Postgres and Valkey are reached from the other containers only: no port on the host, so a server
+  # that already runs either one installs without a clash (`docker compose exec` reaches them).
+  kitsuden_db:
+    ports: !reset []
+
+  kitsuden_state:
+    ports: !reset []
 
   ktg_bot:
-    image: ghcr.io/kitsuden/ktg-bot:${KTG_IMAGE_TAG:?run node stack.mjs init}
+    image: ghcr.io/kitsuden/ktg-bot:__KTG_VERSION__
     pull_policy: missing

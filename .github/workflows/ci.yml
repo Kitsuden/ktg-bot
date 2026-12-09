@@ -42,8 +42,10 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Deploy script parses
-        run: node --check deploy/stack.mjs
+      - name: Deploy scripts parse
+        run: |
+          node --check deploy/stack.mjs
+          node --check deploy/release.mjs
 
       # With no KITSUDEN_API_URL the server runs the in-memory demo: every page must answer.
       - name: Smoke test (demo mode)
@@ -89,3 +91,46 @@ jobs:
             sleep 3
           done
           docker logs ktg; exit 1
+
+  # The release folder a server installs: the single docker-compose.yml made from Kitsuden at the
+  # pinned tag, and install.sh. Built and checked here so a release never ships one that does not load.
+  release:
+    name: Release folder
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: ktg-bot
+
+      - name: Pinned Kitsuden
+        id: pins
+        run: |
+          v=$(node -p 'require("./ktg-bot/deploy/pins.json").kitsuden')
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "pins.kitsuden is not a version: $v"; exit 1; }
+          echo "kitsuden=v$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kitsuden/kitsuden
+          ref: ${{ steps.pins.outputs.kitsuden }}
+          persist-credentials: false
+          path: kitsuden
+
+      - name: Build the release folder
+        run: node ktg-bot/deploy/release.mjs kitsuden dist/ktg-bot --version 0.0.0-ci
+
+      - name: The compose loads with the example .env
+        working-directory: dist/ktg-bot
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          services=$(docker compose config --services | sort | xargs)
+          echo "services: $services"
+          [ "$services" = "kitsuden_admin kitsuden_api kitsuden_backup kitsuden_db kitsuden_secrets kitsuden_state ktg_bot" ] || { echo "unexpected services"; exit 1; }
+
+      - name: install.sh is plain POSIX sh
+        run: |
+          sh -n ktg-bot/deploy/install.sh
+          shellcheck --shell=sh ktg-bot/deploy/install.sh

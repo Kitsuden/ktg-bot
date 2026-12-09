@@ -6,8 +6,11 @@ name: Release
 #   ghcr.io/kitsuden/ktg-bot           KTG Bot's panel (this repository)
 #   ghcr.io/kitsuden/ktg-bot/api       Kitsuden's API with the kons of deploy/pins.json inside
 #   ghcr.io/kitsuden/ktg-bot/admin     Kitsuden's panel, from the same Kitsuden release
-#   ghcr.io/kitsuden/ktg-bot/gateway   kon-dc's Discord gateway worker
-#   ktg-bot-<version>.tar.gz           on the GitHub release: compose files + stack.mjs (pull only)
+#   ktg-bot.tar.gz (+ .sha256)         on the GitHub release: one docker-compose.yml, the files it
+#                                      mounts and .env.example (deploy/release.mjs)
+#   install.sh                         on the GitHub release: the one-line installer
+#
+# No gateway image: the release runs Discord's gateway inside the API (DISCORD_GATEWAY=worker).
 #
 #   git tag v0.2.0 && git push origin v0.2.0
 #
@@ -110,7 +113,7 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
 
-  # ── Kitsuden with the kons inside, its panel, and the gateway ──
+  # ── Kitsuden with the kons inside, and its panel ──
   stack-images:
     name: Build and push ${{ matrix.image }}
     needs: [ci]
@@ -125,7 +128,9 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        image: [api, admin, gateway]
+        # Kitsuden's API (with the pinned kons inside) and panel. No gateway image: a release runs
+        # Discord's gateway inside the API (DISCORD_GATEWAY=worker).
+        image: [api, admin]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -146,7 +151,6 @@ jobs:
 
       # Kitsuden at its release tag; the kons at a fixed commit. Both public, read only.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.image != 'gateway'
         with:
           repository: Kitsuden/kitsuden
           ref: ${{ steps.pins.outputs.kitsuden }}
@@ -211,9 +215,8 @@ jobs:
           labels: |
             org.opencontainers.image.description=KTG Bot ${{ matrix.image }} (Kitsuden ${{ steps.pins.outputs.kitsuden }}, kons ${{ steps.pins.outputs.list }} at ${{ steps.pins.outputs.kons }})
 
-      - name: Build and push (Kitsuden)
+      - name: Build and push
         id: kitsuden
-        if: matrix.image != 'gateway'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: kitsuden
@@ -228,22 +231,9 @@ jobs:
           sbom: true
           provenance: mode=max
 
-      - name: Build and push (gateway)
-        id: gateway
-        if: matrix.image == 'gateway'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: kitsuden-kons/kons/kon-dc/gateway
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          platforms: linux/amd64,linux/arm64
-          sbom: true
-          provenance: mode=max
-
       - name: Digest
         env:
-          DIGEST: ${{ steps.kitsuden.outputs.digest || steps.gateway.outputs.digest }}
+          DIGEST: ${{ steps.kitsuden.outputs.digest }}
         run: echo "DIGEST=${DIGEST}" >> "$GITHUB_ENV"
 
       - name: Attest build provenance
@@ -258,7 +248,8 @@ jobs:
       - name: Sign the image (keyless)
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
 
-  # ── The release folder (compose files + stack.mjs) and the GitHub release ──
+  # ── The release folder (one docker-compose.yml + install.sh) and the GitHub release ──
+  # install.sh downloads `releases/latest/download/ktg-bot.tar.gz`: the asset names carry no version.
   bundle:
     name: Release folder and GitHub release
     needs: [publish, stack-images]
@@ -272,22 +263,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: ktg-bot
 
-      - name: Pack
+      - name: Pinned Kitsuden
+        id: pins
+        run: |
+          v=$(node -p 'require("./ktg-bot/deploy/pins.json").kitsuden')
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "pins.kitsuden is not a version: $v"; exit 1; }
+          echo "kitsuden=v$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kitsuden/kitsuden
+          ref: ${{ steps.pins.outputs.kitsuden }}
+          persist-credentials: false
+          path: kitsuden
+
+      - name: Build and check the release folder
         env:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
-          node deploy/stack.mjs pack dist --version "$version"
-          tar -C dist -czf "dist/ktg-bot-${version}.tar.gz" "ktg-bot-${version}"
-          (cd dist && sha256sum "ktg-bot-${version}.tar.gz" > "ktg-bot-${version}.tar.gz.sha256")
+          node ktg-bot/deploy/release.mjs kitsuden dist/ktg-bot --version "$version"
+          (cd dist/ktg-bot && cp .env.example .env && docker compose config --quiet && rm .env)
+          tar -C dist -czf dist/ktg-bot.tar.gz ktg-bot
+          (cd dist && sha256sum ktg-bot.tar.gz > ktg-bot.tar.gz.sha256)
+          cp ktg-bot/deploy/install.sh dist/install.sh
 
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          version="${TAG#v}"
           pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag $pre \
-            "dist/ktg-bot-${version}.tar.gz" "dist/ktg-bot-${version}.tar.gz.sha256"
+            dist/ktg-bot.tar.gz dist/ktg-bot.tar.gz.sha256 dist/install.sh
