@@ -1,6 +1,9 @@
 {
-  "$comment": "What a KTG Bot release is built from. kitsuden: the Kitsuden release (its git tag v<kitsuden> and the create-kitsuden version that scaffolds Postgres, Valkey and the rest). kons: the kitsuden-kons commit kon-dc and its gateway come from.",
+  "$comment": "What a KTG Bot release is built from. kitsuden: the Kitsuden release (its git tag v<kitsuden>, which must point at kitsudenCommit: the workflows check out the commit and deploy/pins.mjs checks the tag; and the create-kitsuden version that scaffolds Postgres, Valkey and the rest). kons: the kitsuden-kons commit kon-dc and its gateway come from.",
   "kitsuden": "0.9.5-beta",
+  "kitsudenCommit": "b4e939d7a624a7f8d27afbb07ebe7473d58ec71d",
   "kons": "742db977ee56e0d1f96d49167520193f7bb72c13",
-  "konsList": ["dc"]
+  "konsList": [
+    "dc"
+  ]
 }

@@ -2,8 +2,10 @@
  * KTG Bot's server does two things: it serves the page, and it forwards a short list of Kitsuden's
  * routes: `<base>/api/dc/*` (kon-dc), `<base>/api/dc-ee/*` (kon-dc-ee, when installed) and the
  * core's account routes in AUTH_ROUTES (sign-in, second factor, the session, the account page,
- * sign-out), so the sign-in screen sets Kitsuden's session cookie on KTG Bot's own origin.
- * Nothing else goes through: not another kon's routes, not the rest of the core.
+ * sign-out), so the sign-in screen sets Kitsuden's session cookie on KTG Bot's own origin, and the
+ * core's two first-run routes in SYSTEM_ROUTES, so the first administrator is created from KTG Bot's
+ * own sign-in screen with the one-time token from the API's log. Nothing else goes through: not
+ * another kon's routes, not the rest of the core.
  *
  * It forwards the person's own cookie and holds no credential of its own, so Kitsuden decides
  * every call exactly as it does for the admin (session, role, RLS). Put KTG Bot's origin in
@@ -30,6 +32,16 @@ type Resolve = Parameters<Handle>[0]["resolve"];
 const DC = `${__KTG_BASE__}/api/dc/`;
 const DC_EE = `${__KTG_BASE__}/api/dc-ee/`;
 const AUTH = `${__KTG_BASE__}/api/auth/`;
+const SYSTEM = `${__KTG_BASE__}/api/system/`;
+/**
+ * The core's first run: whether an administrator exists, and creating the first one. The core
+ * guards the second itself: it needs the one-time token from the API's log (on any non-loopback
+ * install), refuses once an administrator exists, and rate-limits it like a sign-in.
+ */
+const SYSTEM_ROUTES = new Map([
+  ["init-check", "GET"],
+  ["setup", "POST"],
+]);
 /** The only core routes forwarded, with the one method each takes. */
 const AUTH_ROUTES = new Map([
   ["sign-in/email", "POST"],
@@ -89,7 +101,7 @@ function visitor(event: RequestEvent): string | null {
   }
 }
 
-/** Forwards to `<mount><rest>` on Kitsuden: `mount` is /api/dc/, /api/dc-ee/ or /api/auth/. */
+/** Forwards to `<mount><rest>` on Kitsuden: `mount` is /api/dc/, /api/dc-ee/, /api/auth/ or /api/system/. */
 async function forward(event: RequestEvent, mount: string, rest: string): Promise<Response> {
   const { request } = event;
   const target = KITSUDEN_API_URL;
@@ -132,8 +144,8 @@ async function forward(event: RequestEvent, mount: string, rest: string): Promis
       if (v) out.set(name, v);
     }
   }
-  // Who is signed in, their sessions and devices: never kept by a cache.
-  if (mount === "/api/auth/") out.set("cache-control", "no-store");
+  // Who is signed in, their sessions and devices, the first run: never kept by a cache.
+  if (mount === "/api/auth/" || mount === "/api/system/") out.set("cache-control", "no-store");
   return new Response(res.body, { status: res.status, headers: out });
 }
 
@@ -161,12 +173,17 @@ async function route(event: RequestEvent, resolve: Resolve): Promise<Response> {
     if (PAGES.test(plain.toLowerCase().replace(/^\/+/, ""))) return problem(404, "Not found");
     return forward(event, mount === DC ? "/api/dc/" : "/api/dc-ee/", rest);
   }
-  if (pathname.startsWith(AUTH)) {
-    const rest = pathname.slice(AUTH.length);
-    const method = AUTH_ROUTES.get(rest);
+  for (const [prefix, mount, routes] of [
+    [AUTH, "/api/auth/", AUTH_ROUTES],
+    [SYSTEM, "/api/system/", SYSTEM_ROUTES],
+  ] as const) {
+    if (!pathname.startsWith(prefix)) continue;
+    // Exact routes only: the rest of the core's account and system routes stay out.
+    const rest = pathname.slice(prefix.length);
+    const method = routes.get(rest);
     if (!method) return problem(404, "Not found");
     if (event.request.method !== method) return problem(405, "Method not allowed");
-    return forward(event, "/api/auth/", rest);
+    return forward(event, mount, rest);
   }
 
   const asked = event.url.searchParams.get("lang") ?? event.request.headers.get("accept-language") ?? "";

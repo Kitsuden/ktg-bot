@@ -13,6 +13,8 @@
  *   name (`/update-user`), their password (`/change-password`), and the devices with a session open
  *   (`/list-sessions`, `/revoke-session`, `/revoke-other-sessions`).
  * - Signing out (`/sign-out`, and kon-dc-ee's `/onboard/logout` when it is installed).
+ * - The first run: with no administrator yet (`/api/system/init-check`), the sign-in screen creates
+ *   one (`/api/system/setup`, with the one-time token the API printed in its log) and signs in.
  *
  * The demo implements the same `AuthApi` in memory: any name and password get in, and the account
  * is remembered in this browser until it signs out.
@@ -71,6 +73,35 @@ export interface AuthApi {
   hostedSignIn(): Promise<string | null>;
   /** The demo's stand-in for Discord's sign-in: in at once, as a Discord account. */
   demoDiscord?(): Promise<SignIn>;
+  /** Whether the deployment still has no administrator. */
+  firstRun(): Promise<FirstRun>;
+  /** Creates the first administrator, then signs in as them. */
+  createAdmin(admin: NewAdmin, words: FirstRunWords): Promise<SignIn>;
+}
+
+/** The core's first run: no administrator yet, and whether creating one needs the log's token. */
+export interface FirstRun {
+  needed: boolean;
+  tokenRequired: boolean;
+}
+
+export interface NewAdmin {
+  name: string;
+  email: string;
+  password: string;
+  /** The one-time token from the API's log; empty where the core does not ask for it. */
+  setupToken: string;
+}
+
+/** The words the first run's refusals are shown with. */
+export interface FirstRunWords extends SignInWords {
+  /** The token is wrong or missing. */
+  badToken: string;
+  /** An administrator already exists. */
+  taken: string;
+  badEmail: string;
+  badPassword: string;
+  emailTaken: string;
 }
 
 /** What the person typed: an email has an @, anything else is a username. */
@@ -215,6 +246,43 @@ export function authApi(base: string): AuthApi {
         return null;
       }
     },
+    async firstRun() {
+      try {
+        const res = await fetch(`${base}/api/system/init-check`, { headers: { accept: "application/json" }, credentials: "same-origin", cache: "no-store" });
+        if (!res.ok) return { needed: false, tokenRequired: false };
+        const body = await json(res);
+        // Only an explicit `false` opens the first run: anything unclear keeps the plain sign-in.
+        return { needed: body.initialized === false, tokenRequired: body.setupTokenRequired !== false };
+      } catch {
+        return { needed: false, tokenRequired: false };
+      }
+    },
+    async createAdmin(admin, words) {
+      const res = await fetch(`${base}/api/system/setup`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ name: admin.name, email: admin.email, password: admin.password, ...(admin.setupToken ? { setupToken: admin.setupToken } : {}) }),
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
+        const body = await json(res);
+        if (res.status === 429) return { kind: "refused", message: words.tooMany };
+        // The core's codes (lib/first-run.ts), in the screen's own words.
+        const byCode: Record<string, string> = {
+          ALREADY_INITIALIZED: words.taken,
+          INVALID_SETUP_TOKEN: words.badToken,
+          SETUP_REQUEST_REFUSED: words.badToken,
+          INVALID_EMAIL: words.badEmail,
+          INVALID_PASSWORD: words.badPassword,
+          EMAIL_TAKEN: words.emailTaken,
+        };
+        // The core's error envelope puts its own code in `legacy_code` (`code` is the generic class).
+        const code = String(body.legacy_code ?? body.code);
+        return { kind: "refused", message: byCode[code] ?? messageOf(body, words.refused) };
+      }
+      // The administrator exists: in with the same email and password.
+      return answer(await post("sign-in/email", { email: admin.email, password: admin.password, rememberMe: true }), words);
+    },
   };
 }
 
@@ -286,6 +354,10 @@ export function demoAuthApi(): AuthApi {
       write(null);
     },
     hostedSignIn: async () => null,
+    firstRun: async () => ({ needed: false, tokenRequired: false }),
+    async createAdmin(admin) {
+      return this.signIn(admin.email, admin.password, true, { refused: "", noUsername: "", tooMany: "" });
+    },
     async demoDiscord() {
       write({ id: "demo-user", name: "nova", email: null, username: "nova", role: "admin", image: null, twoFactor: false, createdAt: now(), via: "discord" });
       return { kind: "done" };

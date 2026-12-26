@@ -12,12 +12,49 @@ services:
       args:
         KITSUDEN_KONS: ${KTG_KONS:-dc}
 
+  # ── The Discord gateway (Go): member joins, messages, reactions, branded bots ──
+  # Under the `gateway` profile: `stack.mjs up` creates its key and adds `gateway` to COMPOSE_PROFILES
+  # once DISCORD_BOT_TOKEN is set too, so a plain `up -d` starts it from then on (never without a token).
   dc_gateway:
     build:
       context: ${KTG_KONS_CONTEXT:?run node deploy/stack.mjs prepare}/kons/kon-dc/gateway
     image: ${KITSUDEN_INSTANCE:-ktg}/dc-gateway:local
     # Built here: compose must never swap in a downloaded one under this name.
     pull_policy: never
+    profiles: ["gateway"]
+    container_name: ${KITSUDEN_INSTANCE:-ktg}_dc_gateway
+    restart: unless-stopped
+    depends_on:
+      kitsuden_api:
+        condition: service_healthy
+    environment:
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:-}
+      - KITSUDEN_API_URL=http://kitsuden_api:3000
+      # An agent key with only kon:dc:gateway-config, kon:dc:ingest-gateway-events,
+      # kon:dc:report-gateway-state and kon:dc-ee:gateway-bots (`stack.mjs setup` makes it).
+      - KITSUDEN_API_TOKEN=${DISCORD_GATEWAY_AGENT_KEY:-}
+      - BRANDED_BOTS=${DISCORD_BRANDED_BOTS:-}
+      - DISCORD_SHARD_COUNT=${DISCORD_SHARD_COUNT:-0}
+      - DISCORD_SHARD_IDS=${DISCORD_SHARD_IDS:-}
+      - CONFIG_POLL_SECONDS=${DISCORD_CONFIG_POLL_SECONDS:-60}
+      - GOMEMLIMIT=48MiB
+      - GOGC=50
+    expose:
+      - "8081"
+    networks:
+      - kitsuden_net_prod
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "/dc-gateway", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   ktg_bot:
     build:
