@@ -138,8 +138,15 @@ darkened until text reads), and reduced motion is respected.
 - Serve KTG Bot where Kitsuden's session cookie reaches it (another localhost port, a path
   behind one proxy with `KTG_BASE`, or a subdomain the cookie covers), and add its origin to
   Kitsuden's `ALLOWED_ORIGINS`.
-- `KTG_TERMS_URL` and `KTG_PRIVACY_URL` (`.env.example`) put Terms and Privacy links at the foot
-  of the sign-in page. Unset, the links are not shown.
+- KTG Bot serves its own terms and privacy policy at `/legal/terms` and `/legal/privacy` (Discord
+  asks for both to verify a bot), linked at the foot of the sign-in. Set `KTG_OPERATOR_NAME` and
+  `KTG_CONTACT_EMAIL` so they name who runs the deployment, and read them before you rely on
+  them: they are a starting text, not legal advice. `KTG_TERMS_URL` and `KTG_PRIVACY_URL` link
+  pages of your own instead.
+- The docs are at `/docs`. `KTG_SITE=on` also serves a public home at `/` and the plans at
+  `/pricing`, for a hosted service; without it `/` goes to the sign-in.
+- The panel, the docs and the legal pages come in English, Spanish and Portuguese: by the
+  browser's language, or the one picked in the account menu or the foot of a public page.
 - With `KITSUDEN_API_URL` unset it runs as an in-memory **demo**. The demo uses kon-dc's real step
   catalog and module catalog (`src/lib/dc/demo-steps.json`, `src/lib/dc/demo-modules.json`, both
   dumped from kon-dc).
@@ -154,7 +161,8 @@ pnpm check                                       # svelte-check, 0 errors expect
 pnpm build && node build                         # the production server (adapter-node)
 ```
 
-`?lang=en` or `?lang=es` picks the language; otherwise `Accept-Language` does.
+`?lang=en`, `?lang=es` or `?lang=pt` picks the language (and is remembered); otherwise
+`Accept-Language` does.
 
 ## Install it
 
@@ -206,9 +214,26 @@ then `deploy/release.mjs` merges Kitsuden's `docker-compose.yml` (for images), `
 digest (`…:<version>@sha256:…`, so a moved tag never reaches a server). The GitHub release carries
 `ktg-bot.tar.gz`, its `.sha256` and `install.sh`, with a provenance attestation:
 `gh attestation verify ktg-bot.tar.gz -R Kitsuden/ktg-bot` (and the same for `install.sh`) proves
-they came from this repository's release workflow. CI builds the same folder on every pull request. Only the free edition is published: kon-dc-ee (KTG VIP) is private and kons ship
-as TypeScript, so it never goes in a public image. The published panel is built for the root of its
-host (`KTG_BASE` needs a build).
+they came from this repository's release workflow. Only the free edition is published: kon-dc-ee
+(KTG VIP) is private and kons ship as TypeScript, so it never goes in a public image. The published
+panel is built for the root of its host (`KTG_BASE` needs a build).
+
+The install is tested before and after it is published, by the same script
+(`deploy/install-test.sh`: it runs `install.sh`, waits for the stack, creates the first administrator
+with the link `install.sh` prints, asks kon-dc something as that administrator, and runs
+`install.sh` again as an update):
+
+- **On every pull request**, CI builds the three images without pushing them, on amd64 and on arm64,
+  makes the release folder for them and runs the script against it.
+- **On a `v*` tag**, that CI runs first. Kitsuden's two images are then built once per architecture
+  on a runner of that architecture (its build hangs under arm64 emulation) and joined under the
+  release's tags. Before the GitHub release is created, the workflow checks that the three images
+  pull with no account: a new GHCR package starts private, so the first time an image is published
+  that step fails and names the package to make public (then re-run the job). Last, the script runs
+  against what was published, on both architectures.
+
+To publish: set `version` in `package.json` (CI refuses a tag that is not that version), merge, then
+`git tag v<version> && git push origin v<version>`.
 
 ## Build it from checkouts
 

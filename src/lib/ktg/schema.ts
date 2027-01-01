@@ -6,9 +6,12 @@
 import type { JsonSchema } from "tallao";
 
 import type { DiscordRef } from "#lib/dc/types.ts";
+import type { Locale } from "#lib/i18n.ts";
 
 import { SETTING_HELP_ES, SETTING_HELP_HIDDEN } from "./setting-help.es.ts";
+import { SETTING_HELP_PT } from "./setting-help.pt.ts";
 import { SETTING_DEFAULTS_ES, SETTING_TITLES_ES } from "./setting-titles.es.ts";
+import { SETTING_DEFAULTS_PT, SETTING_TITLES_PT } from "./setting-titles.pt.ts";
 
 const SNOWFLAKE = /\\d\{15,20\}|\[0-9\]\{15,20\}/;
 const isId = (s: JsonSchema | undefined) => !!s && s.type === "string" && !!s.pattern && SNOWFLAKE.test(s.pattern);
@@ -49,140 +52,149 @@ function options(kind: NonNullable<ReturnType<typeof kindOf>>, channels: Discord
   return (list.length ? list : channels).map((c) => ({ const: c.id, title: label(c) }));
 }
 
-/** Names for choices kon-dc stores as words, keyed by the setting's English title: [en, es]. */
-const CHOICES: Record<string, Record<string, [string, string]>> = {
+/** Names for choices kon-dc stores as words, keyed by the setting's English title: [en, es, pt]. */
+const CHOICES: Record<string, Record<string, [string, string, string]>> = {
   Kind: {
-    rss: ["RSS", "RSS"],
-    youtube: ["YouTube", "YouTube"],
-    reddit: ["Reddit", "Reddit"],
-    bluesky: ["Bluesky", "Bluesky"],
-    twitch: ["Twitch (going live)", "Twitch (en vivo)"],
-    kick: ["Kick (going live)", "Kick (en vivo)"],
-    steam: ["Steam (a game's news)", "Steam (noticias de un juego)"],
-    tiktok: ["TikTok", "TikTok"],
-    x: ["X (Twitter)", "X (Twitter)"],
-    instagram: ["Instagram", "Instagram"],
+    rss: ["RSS", "RSS", "RSS"],
+    youtube: ["YouTube", "YouTube", "YouTube"],
+    reddit: ["Reddit", "Reddit", "Reddit"],
+    bluesky: ["Bluesky", "Bluesky", "Bluesky"],
+    twitch: ["Twitch (going live)", "Twitch (en vivo)", "Twitch (ao vivo)"],
+    kick: ["Kick (going live)", "Kick (en vivo)", "Kick (ao vivo)"],
+    steam: ["Steam (a game's news)", "Steam (noticias de un juego)", "Steam (notícias de um jogo)"],
+    tiktok: ["TikTok", "TikTok", "TikTok"],
+    x: ["X (Twitter)", "X (Twitter)", "X (Twitter)"],
+    instagram: ["Instagram", "Instagram", "Instagram"],
   },
   "What it counts": {
-    members: ["Members", "Miembros"],
-    humans: ["People (no bots)", "Personas (sin bots)"],
-    bots: ["Bots", "Bots"],
-    online: ["Online", "Conectados"],
-    boosts: ["Boosts", "Boosts"],
-    role: ["Members of a role", "Miembros de un rol"],
-    youtube: ["YouTube subscribers", "Suscriptores de YouTube"],
-    bluesky: ["Bluesky followers", "Seguidores de Bluesky"],
+    members: ["Members", "Miembros", "Membros"],
+    humans: ["People (no bots)", "Personas (sin bots)", "Pessoas (sem bots)"],
+    bots: ["Bots", "Bots", "Bots"],
+    online: ["Online", "Conectados", "Online"],
+    boosts: ["Boosts", "Boosts", "Impulsos"],
+    role: ["Members of a role", "Miembros de un rol", "Membros de um cargo"],
+    youtube: ["YouTube subscribers", "Suscriptores de YouTube", "Inscritos no YouTube"],
+    bluesky: ["Bluesky followers", "Seguidores de Bluesky", "Seguidores no Bluesky"],
   },
   "Safe search": {
-    strict: ["Strict", "Estricta"],
-    moderate: ["Moderate", "Moderada"],
+    strict: ["Strict", "Estricta", "Estrita"],
+    moderate: ["Moderate", "Moderada", "Moderada"],
   },
   Answers: {
-    name: ["When its name is said", "Cuando dicen su nombre"],
-    every: ["Every message in its channels", "Todos los mensajes de sus canales"],
+    name: ["When its name is said", "Cuando dicen su nombre", "Quando dizem o nome dele"],
+    every: ["Every message in its channels", "Todos los mensajes de sus canales", "Todas as mensagens dos canais dele"],
   },
   "Condition": {
-    "messages": ["Messages", "Mensajes"],
-    "voice-minutes": ["Voice minutes", "Minutos de voz"],
-    "level": ["Level", "Nivel"],
-    "coins": ["Coins", "Monedas"],
-    "daily-streak": ["Daily streak", "Racha diaria"],
-    "pet-level": ["Pet level", "Nivel de mascota"],
+    "messages": ["Messages", "Mensajes", "Mensagens"],
+    "voice-minutes": ["Voice minutes", "Minutos de voz", "Minutos de voz"],
+    "level": ["Level", "Nivel", "Nível"],
+    "coins": ["Coins", "Monedas", "Moedas"],
+    "daily-streak": ["Daily streak", "Racha diaria", "Sequência diária"],
+    "pet-level": ["Pet level", "Nivel de mascota", "Nível do mascote"],
   },
   "Announce unlocks": {
-    "channel": ["In a channel", "En un canal"],
-    "dm": ["By DM", "Por mensaje directo"],
-    "off": ["Off", "No avisar"],
+    "channel": ["In a channel", "En un canal", "Em um canal"],
+    "dm": ["By DM", "Por mensaje directo", "Por mensagem direta"],
+    "off": ["Off", "No avisar", "Não avisar"],
   },
   "A wrong number": {
-    "reset": ["Start over", "Reiniciar la cuenta"],
-    "warn": ["Warn only", "Solo avisar"],
+    "reset": ["Start over", "Reiniciar la cuenta", "Reiniciar a contagem"],
+    "warn": ["Warn only", "Solo avisar", "Só avisar"],
   },
   "Mode": {
-    "normal": ["Normal", "Normal"],
-    "verify": ["Verify", "Verificar"],
-    "drop": ["Drop", "Quitar"],
-    "reversed": ["Reversed", "Invertido"],
-    "unique": ["Unique", "Único"],
-    "limit": ["Limit", "Límite"],
-    "temporary": ["Temporary", "Temporal"],
+    "normal": ["Normal", "Normal", "Normal"],
+    "verify": ["Verify", "Verificar", "Verificar"],
+    "drop": ["Drop", "Quitar", "Retirar"],
+    "reversed": ["Reversed", "Invertido", "Invertido"],
+    "unique": ["Unique", "Único", "Único"],
+    "limit": ["Limit", "Límite", "Limite"],
+    "temporary": ["Temporary", "Temporal", "Temporário"],
   },
   "Honeypot action": {
-    "softban": ["Softban", "Softban"],
-    "ban": ["Ban", "Banear"],
-    "kick": ["Kick", "Expulsar"],
-    "timeout": ["Timeout", "Aislar"],
+    "softban": ["Softban", "Softban", "Softban"],
+    "ban": ["Ban", "Banear", "Banir"],
+    "kick": ["Kick", "Expulsar", "Expulsar"],
+    "timeout": ["Timeout", "Aislar", "Castigo"],
   },
   "Do": {
-    "timeout": ["Timeout", "Aislar"],
-    "kick": ["Kick", "Expulsar"],
-    "ban": ["Ban", "Banear"],
+    "timeout": ["Timeout", "Aislar", "Castigo"],
+    "kick": ["Kick", "Expulsar", "Expulsar"],
+    "ban": ["Ban", "Banear", "Banir"],
   },
   "Who gets reaction XP": {
-    "reactor": ["Who reacts", "Quien reacciona"],
-    "author": ["Who wrote the message", "Quien escribió el mensaje"],
+    "reactor": ["Who reacts", "Quien reacciona", "Quem reage"],
+    "author": ["Who wrote the message", "Quien escribió el mensaje", "Quem escreveu a mensagem"],
   },
   "Style": {
-    "buttons": ["Buttons", "Botones"],
-    "select": ["Menu", "Menú"],
+    "buttons": ["Buttons", "Botones", "Botões"],
+    "select": ["Menu", "Menú", "Menu"],
   },
   "Punishment": {
-    "strip": ["Take the roles", "Quitar los roles"],
-    "kick": ["Kick", "Expulsar"],
-    "ban": ["Ban", "Banear"],
+    "strip": ["Take the roles", "Quitar los roles", "Tirar os cargos"],
+    "kick": ["Kick", "Expulsar", "Expulsar"],
+    "ban": ["Ban", "Banear", "Banir"],
   },
   "Join gate action": {
-    "kick": ["Kick", "Expulsar"],
-    "ban": ["Ban", "Banear"],
-    "quarantine": ["Quarantine", "Cuarentena"],
+    "kick": ["Kick", "Expulsar", "Expulsar"],
+    "ban": ["Ban", "Banear", "Banir"],
+    "quarantine": ["Quarantine", "Cuarentena", "Quarentena"],
   },
   "Weekly post day": {
-    "mon": ["Monday", "Lunes"],
-    "tue": ["Tuesday", "Martes"],
-    "wed": ["Wednesday", "Miércoles"],
-    "thu": ["Thursday", "Jueves"],
-    "fri": ["Friday", "Viernes"],
-    "sat": ["Saturday", "Sábado"],
-    "sun": ["Sunday", "Domingo"],
+    "mon": ["Monday", "Lunes", "Segunda-feira"],
+    "tue": ["Tuesday", "Martes", "Terça-feira"],
+    "wed": ["Wednesday", "Miércoles", "Quarta-feira"],
+    "thu": ["Thursday", "Jueves", "Quinta-feira"],
+    "fri": ["Friday", "Viernes", "Sexta-feira"],
+    "sat": ["Saturday", "Sábado", "Sábado"],
+    "sun": ["Sunday", "Domingo", "Domingo"],
   },
   "Weekly ranking by": {
-    "messages": ["Messages", "Mensajes"],
-    "voice": ["Voice minutes", "Minutos de voz"],
+    "messages": ["Messages", "Mensajes", "Mensagens"],
+    "voice": ["Voice minutes", "Minutos de voz", "Minutos de voz"],
   },
   "Match": {
-    "exact": ["Exactly", "Exacto"],
-    "contains": ["Contains", "Contiene"],
-    "starts_with": ["Starts with", "Empieza por"],
-    "word": ["As a word", "Como palabra"],
+    "exact": ["Exactly", "Exacto", "Exata"],
+    "contains": ["Contains", "Contiene", "Contém"],
+    "starts_with": ["Starts with", "Empieza por", "Começa com"],
+    "word": ["As a word", "Como palabra", "Como palavra"],
   },
   "Staff permission": {
-    "administrator": ["Administrator", "Administrador"],
-    "manage_channels": ["Manage Channels", "Gestionar canales"],
-    "manage_guild": ["Manage Server", "Gestionar servidor"],
-    "manage_messages": ["Manage Messages", "Gestionar mensajes"],
-    "manage_nicknames": ["Manage Nicknames", "Gestionar apodos"],
-    "manage_roles": ["Manage Roles", "Gestionar roles"],
-    "manage_expressions": ["Manage Expressions", "Gestionar expresiones"],
-    "manage_events": ["Manage Events", "Gestionar eventos"],
-    "manage_threads": ["Manage Threads", "Gestionar hilos"],
-    "kick_members": ["Kick Members", "Expulsar miembros"],
-    "ban_members": ["Ban Members", "Banear miembros"],
-    "moderate_members": ["Timeout Members", "Aislar miembros"],
+    "administrator": ["Administrator", "Administrador", "Administrador"],
+    "manage_channels": ["Manage Channels", "Gestionar canales", "Gerenciar canais"],
+    "manage_guild": ["Manage Server", "Gestionar servidor", "Gerenciar servidor"],
+    "manage_messages": ["Manage Messages", "Gestionar mensajes", "Gerenciar mensagens"],
+    "manage_nicknames": ["Manage Nicknames", "Gestionar apodos", "Gerenciar apelidos"],
+    "manage_roles": ["Manage Roles", "Gestionar roles", "Gerenciar cargos"],
+    "manage_expressions": ["Manage Expressions", "Gestionar expresiones", "Gerenciar expressões"],
+    "manage_events": ["Manage Events", "Gestionar eventos", "Gerenciar eventos"],
+    "manage_threads": ["Manage Threads", "Gestionar hilos", "Gerenciar tópicos"],
+    "kick_members": ["Kick Members", "Expulsar miembros", "Expulsar membros"],
+    "ban_members": ["Ban Members", "Banear miembros", "Banir membros"],
+    "moderate_members": ["Timeout Members", "Aislar miembros", "Castigar membros"],
   },
   "Remembers per": {
-    "member": ["Member", "Miembro"],
-    "channel": ["Channel", "Canal"],
+    "member": ["Member", "Miembro", "Membro"],
+    "channel": ["Channel", "Canal", "Canal"],
   },
   "What happens to who joins during panic": {
-    "kick": ["Kick", "Expulsar"],
-    "quarantine": ["Quarantine", "Cuarentena"],
+    "kick": ["Kick", "Expulsar", "Expulsar"],
+    "quarantine": ["Quarantine", "Cuarentena", "Quarentena"],
   },
   "What happens to suspicious joiners in a raid": {
-    "quarantine": ["Quarantine", "Cuarentena"],
-    "kick": ["Kick", "Expulsar"],
-    "ban": ["Ban", "Banear"],
+    "quarantine": ["Quarantine", "Cuarentena", "Quarentena"],
+    "kick": ["Kick", "Expulsar", "Expulsar"],
+    "ban": ["Ban", "Banear", "Banir"],
   },
 };
+
+/** The override tables of each language the server does not write in: English needs none. */
+const OVERRIDES: Record<Locale, { titles: Record<string, string>; help: Record<string, string>; defaults: Record<string, string> } | null> = {
+  en: null,
+  es: { titles: SETTING_TITLES_ES, help: SETTING_HELP_ES, defaults: SETTING_DEFAULTS_ES },
+  pt: { titles: SETTING_TITLES_PT, help: SETTING_HELP_PT, defaults: SETTING_DEFAULTS_PT },
+};
+/** Where each language sits in a `CHOICES` pair. */
+const CHOICE_AT: Record<Locale, 0 | 1 | 2> = { en: 0, es: 1, pt: 2 };
 
 const title = (s: JsonSchema, key: string) => (s.title ?? key).replace(/\s+ids?$/i, "").replace(/\bid\b\s*$/i, "").trim() || s.title;
 
@@ -190,24 +202,25 @@ const title = (s: JsonSchema, key: string) => (s.title ?? key).replace(/\s+ids?$
  * The settings' names and help texts in the panel's language: kon-dc writes them in English. A
  * text with no translation stays as it is.
  */
-export function localizeTitles(schema: JsonSchema, locale: "es" | "en"): JsonSchema {
-  const es = locale === "es";
+export function localizeTitles(schema: JsonSchema, locale: Locale): JsonSchema {
+  const own = OVERRIDES[locale];
+  const at = CHOICE_AT[locale];
   const walk = (s: JsonSchema): JsonSchema => {
     const out: JsonSchema = { ...s };
     // A choice whose values are words (members, strict…) gets names a person reads.
     const names = s.title ? CHOICES[s.title] : undefined;
-    if (names && Array.isArray(s.enum) && !s.oneOf) out.oneOf = s.enum.map((v) => ({ const: v, title: names[String(v)]?.[es ? 1 : 0] ?? String(v) }));
-    // A help text that only repeats the title is not shown, in either language.
+    if (names && Array.isArray(s.enum) && !s.oneOf) out.oneOf = s.enum.map((v) => ({ const: v, title: names[String(v)]?.[at] ?? String(v) }));
+    // A help text that only repeats the title is not shown, in any language.
     if (s.description && SETTING_HELP_HIDDEN.has(s.description)) delete out.description;
-    if (!es) {
+    if (!own) {
       if (s.properties) out.properties = Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, walk(v)]));
       if (s.items && !Array.isArray(s.items)) out.items = walk(s.items);
       return out;
     }
-    // A default message is the text the form starts with and saves: in Spanish, the Spanish one.
-    if (typeof s.default === "string" && SETTING_DEFAULTS_ES[s.default]) out.default = SETTING_DEFAULTS_ES[s.default];
-    if (s.title && SETTING_TITLES_ES[s.title]) out.title = SETTING_TITLES_ES[s.title];
-    if (s.description && SETTING_HELP_ES[s.description]) out.description = SETTING_HELP_ES[s.description];
+    // A default message is the text the form starts with and saves: in the panel's language.
+    if (typeof s.default === "string" && own.defaults[s.default]) out.default = own.defaults[s.default];
+    if (s.title && own.titles[s.title]) out.title = own.titles[s.title];
+    if (s.description && own.help[s.description]) out.description = own.help[s.description];
     if (s.properties) out.properties = Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, walk(v)]));
     if (s.items && !Array.isArray(s.items)) out.items = walk(s.items);
     return out;

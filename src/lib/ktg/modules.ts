@@ -1,11 +1,12 @@
 /**
  * How KTG Bot shows kon-dc's modules to the person building a bot: in seven groups by what they
- * are for, with Spanish words (the server's are English), and what each needs from Discord.
+ * are for, with Spanish and Portuguese words (the server's are English), and what each needs from Discord.
  */
 
 import type { IconName } from "tallao";
 
 import type { ModuleInfo } from "#lib/dc/types.ts";
+import type { Locale } from "#lib/i18n.ts";
 
 export type GroupId = "welcome" | "levels" | "moderation" | "community" | "chat" | "fun" | "automation";
 
@@ -107,8 +108,82 @@ const EN: Record<string, [string, string]> = {
   "ranks": ["Self-assignable ranks", "/ranks list | join | leave: roles members take and leave themselves, optionally one at a time."],
 };
 
-export function moduleText(m: Pick<ModuleInfo, "id" | "name" | "description">, locale: "en" | "es") {
-  const own = (locale === "es" ? ES : EN)[m.id];
+/** Portuguese (Brazil) names and one-line descriptions, with Discord's own words (cargo, castigo, tópico). */
+const PT: Record<string, [string, string]> = {
+  welcome: ["Boas-vindas", "Recebe quem entra (em um canal e, se você quiser, por mensagem direta) e se despede de quem sai."],
+  autorole: ["Cargo automático", "Dá cargos a todos que entram no servidor."],
+  "role-menus": ["Menus de cargos", "Painéis com botões ou um menu para cada um escolher seus cargos."],
+  "reaction-roles": ["Cargos por reação", "Reagir a uma mensagem dá um cargo; tirar a reação tira o cargo."],
+  "sticky-roles": ["Cargos persistentes", "Guarda os cargos de quem sai e os devolve se a pessoa voltar."],
+  "temp-roles": ["Cargos temporários", "Cargos que saem sozinhos depois de um tempo, mesmo após um reinício."],
+  "voice-roles": ["Cargos de voz", "Um cargo enquanto alguém está em um canal de voz."],
+  leveling: ["Níveis", "XP por mensagens e minutos de voz, avisos de subida, cargos por nível e /rank com cartão."],
+  economy: ["Economia", "Moedas com /daily, /work, /pay, uma loja e um ranking."],
+  items: ["Itens", "A loja do catálogo: comprar, usar, equipar, presentear, vender e trocar."],
+  profile: ["Perfil", "Um cartão /profile que acompanha o membro entre servidores, com reputação e créditos."],
+  achievements: ["Conquistas", "Metas de mensagens, voz, nível ou sequências que se desbloqueiam com prêmios."],
+  invites: ["Convites", "Quem convidou quem, ranking de convites e prêmios por convidar."],
+  stats: ["Estatísticas", "/stats e /top por dia, semana ou mês, e um ranking semanal com prêmios."],
+  moderation: ["Moderação", "/warn, /timeout, /kick, /ban, /purge, casos, canal de registro e punições automáticas."],
+  automod: ["AutoMod", "As regras do AutoMod do Discord: palavras, convites, links, menções em massa e spam."],
+  security: ["Segurança", "Anti-nuke, filtro de entrada, modo raid, captcha com imagem e /lockdown."],
+  logs: ["Registros", "Entradas, saídas, banimentos, edições e mensagens apagadas em um canal."],
+  "auto-purge": ["Limpeza automática", "Esvazia canais de tempos em tempos e mantém as mensagens fixadas."],
+  tickets: ["Tickets", "Um painel que abre um tópico privado por membro, com transcrição ao fechar."],
+  giveaways: ["Sorteios", "/giveaway com botão de participar, contador ao vivo e ganhadores justos."],
+  suggestions: ["Sugestões", "/suggest publica um cartão com votos e um tópico para debater."],
+  polls: ["Enquetes", "/poll com as enquetes nativas do Discord."],
+  birthdays: ["Aniversários", "Dá os parabéns, um cargo pelo dia e moedas de presente."],
+  starboard: ["Starboard", "As mensagens com N estrelas são republicadas em um canal de destaques."],
+  "member-page": ["Página de membros", "Um site do servidor: rankings, loja e estatísticas, com login do Discord."],
+  tags: ["Tags", "/tag publica um texto guardado; a equipe cria as tags com um formulário."],
+  embeds: ["Embeds", "A equipe publica e edita embeds por um formulário."],
+  autoresponder: ["Respostas automáticas", "Se uma mensagem diz X, o bot responde Y ou reage."],
+  sticky: ["Mensagem fixa no fim", "Uma mensagem que sempre fica no fim de um canal."],
+  afk: ["AFK", "/afk avisa quem menciona você desde quando você está ausente."],
+  highlights: ["Alertas de palavras", "Uma mensagem direta quando alguém diz uma palavra que você segue."],
+  characters: ["Personagens", "Fale como um personagem com nome e avatar próprios, no estilo Tupperbox."],
+  games: ["Jogos", "Cara ou coroa, dados, pedra-papel-tesoura, blackjack e caça-níqueis, por diversão ou por moedas."],
+  pets: ["Mascotes", "Adote, alimente e passeie com um mascote que sobe de nível."],
+  housing: ["Casas", "Cômodos comprados com moedas e mobiliados com itens."],
+  counting: ["Canal de contagem", "Contar de um em um sem repetir; um erro reinicia a contagem."],
+  feeds: ["Alertas sociais", "Publica as novidades do YouTube, TikTok, X, Instagram, Reddit, Bluesky, RSS e notícias de jogos da Steam, e avisa quando alguém entra ao vivo na Twitch ou no Kick."],
+  "stat-channels": ["Canais de estatísticas", "Canais que mostram no nome os membros, quem está online, os impulsos, um cargo ou os seguidores do YouTube e do Bluesky."],
+  search: ["Busca", "/search busca na web e /youtube encontra vídeos sem sair do Discord."],
+  "ai-characters": ["Personagens com IA", "Personagens com nome, avatar e personalidade que conversam nos canais deles."],
+  announcements: ["Avisos do Kitsuden", "Quando algo acontece no Kitsuden (um post, uma partida), publique em um canal."],
+  "scheduled-messages": ["Mensagens programadas", "Mensagens a cada N minutos ou em uma hora do dia."],
+  reminders: ["Lembretes", "/remind por mensagem direta ou no canal."],
+  "temp-voice": ["Salas de voz temporárias", "Você entra em um canal e ele cria sua própria sala; /voice para renomear ou limitar."],
+  ai: ["Perguntas à IA", "/ask responde com um agente do Kitsuden (sem ferramentas)."],
+  "boosts": ["Mensagens de impulso", "Agradece a quem impulsiona o servidor: uma mensagem em um canal, um cargo e moedas, uma vez por impulso."],
+  "ranks": ["Ranks à escolha", "/ranks list | join | leave: cargos que cada membro pega e larga por conta própria, se você quiser um de cada vez."],
+  "role-tools": ["Cargos em massa", "Para a equipe: /roleall dá ou tira um cargo de todos, só de pessoas ou só de bots (se você quiser, só de quem tem outro cargo), em lotes; /roleall status e cancel."],
+  "events": ["Eventos", "/event create: um cartão de inscrição com Vou, Talvez e Não vou, vagas com lista de espera, cargo para participantes, lembretes, eventos que se repetem e arquivo de calendário."],
+  "text-filters": ["Filtros de texto", "Filtros de mensagens: maiúsculas, spam de emojis, texto repetido, zalgo, spam de linhas, links de golpe e sites bloqueados, com avisos, registro e um canal de ocorrências."],
+  "channel-rules": ["Regras de canal", "Canais só de imagens, mensagens que se apagam depois de N segundos e um canal armadilha que pega bots de spam."],
+  "nicknames": ["Apelidos", "Tira os símbolos do começo e limpa os nomes ao entrar ou ao mudar; /dehoist passa por todos os membros."],
+  "info": ["Informações", "/whois /serverinfo /avatar /roleinfo /channelinfo e um menu “Info do usuário”: dados em embeds, para todos."],
+  "snipe": ["Snipe", "/snipe e /editsnipe: a última mensagem apagada e a última edição de um canal, guardadas por alguns minutos. Lê o texto das mensagens."],
+  "reports": ["Denúncias", "/report e um menu “Denunciar mensagem”: as denúncias chegam a um canal da equipe com botões para resolver, dispensar, dar castigo de 1 h ou apagar a mensagem."],
+  "channel-tools": ["Ferramentas de canal", "Para a equipe: /clone copia um canal (tipo, categoria e permissões) e /stealemoji traz um emoji de outro servidor."],
+  "fishing": ["Pesca", "/fish: pesque de lixo a peixes lendários, venda por moedas e compre varas melhores para ter mais chances."],
+  "quests": ["Missões diárias", "Três missões por dia para cada membro (mensagens, minutos de voz, peixes): /quests show e /quests claim dão moedas e XP, com um extra por completar todas."],
+  "mail": ["Correio", "/mail send manda um item com um bilhete; ele espera na caixa de quem recebe até ser resgatado, ou volta para quem mandou depois de alguns dias."],
+  "ai-commands": ["Comandos com IA", "Comandos que você descreve com palavras: a IA responde a cada uso seguindo suas instruções."],
+  "ai-helpdesk": ["Central de ajuda com IA", "Um painel “Pedir ajuda”: um tópico privado onde a IA responde com seu texto de referência, marca uma categoria e chama a equipe se pedirem."],
+  "ai-moderation": ["Moderação com IA", "Lê as mensagens e as avalia pelas suas regras e pelo contexto: age sozinha quando tem certeza e pergunta à equipe quando não tem. Guarda cada caso."],
+  "ai-persona": ["Personagem com IA", "Um personagem com nome e personalidade que conversa quando é mencionado, com certas palavras ou nos canais dele, e se lembra de cada membro."],
+  "appeals": ["Apelações de banimento", "Uma página onde os banidos apelam; a equipe aceita (o banimento é retirado) ou recusa em um canal, e a pessoa é avisada por mensagem direta."],
+  "forms": ["Formulários web", "Formulários em uma página web (entrar na equipe, inscrições): os membros entram com o Discord e respondem; a equipe aceita, dando um cargo, ou recusa em um canal."],
+  "guard": ["Guarda", "Calor por membro que esfria sozinho (castigos, tirar cargos de quem ataca, pânico automático), modo pânico, um código de resgate de uso único e varreduras de membros por nome ou data."],
+  "imagine": ["Imagens com IA", "/imagine desenha uma imagem a partir de um texto, com um número diário por servidor; conteúdo adulto só em canais NSFW."],
+  "linked-roles": ["Cargos vinculados", "Os cargos vinculados do Discord com os dados deste servidor: um cargo pode pedir um nível, XP, moedas, mensagens ou dias no servidor."],
+  "security-plus": ["Segurança Plus", "Backups diários e restauração, quarentena que devolve os cargos, detecção de raids com bloqueio automático, reversão depois de um nuke, bloqueio por categorias e uma pergunta de verificação."],
+};
+
+export function moduleText(m: Pick<ModuleInfo, "id" | "name" | "description">, locale: Locale) {
+  const own = (locale === "es" ? ES : locale === "pt" ? PT : EN)[m.id];
   return { name: own?.[0] ?? m.name, description: own?.[1] ?? m.description };
 }
 

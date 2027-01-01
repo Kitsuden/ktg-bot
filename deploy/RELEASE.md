@@ -30,6 +30,17 @@ or use a tunnel while testing. Behind a proxy, set `ADDRESS_HEADER` and `XFF_DEP
 The bot connects to Discord from inside the API: no separate gateway container and no keys to make.
 Until `DISCORD_BOT_TOKEN` is set it stays offline.
 
+## Legal pages and languages
+
+Discord asks for terms of service and a privacy policy to verify a bot. KTG Bot serves both, at
+`<KTG_ORIGIN>/legal/terms` and `<KTG_ORIGIN>/legal/privacy`, and links them at the foot of the
+sign-in. Set `KTG_OPERATOR_NAME` and `KTG_CONTACT_EMAIL` in `.env` so they name who runs this
+deployment, and read both before you give Discord their addresses: they are a starting text, not
+legal advice. To link pages of your own instead, set `KTG_TERMS_URL` and `KTG_PRIVACY_URL`.
+
+The guide is at `<KTG_ORIGIN>/docs`. The panel, the guide and the legal pages come in English,
+Spanish and Portuguese.
+
 ## Every day
 
 | | |

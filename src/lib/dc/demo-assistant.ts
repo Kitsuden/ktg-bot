@@ -4,6 +4,7 @@
  * shape: a reply, the questions it needs answered first, and changes checked against each module.
  */
 
+import type { Locale } from "#lib/i18n.ts";
 import { moduleText } from "#lib/ktg/modules.ts";
 
 import type {
@@ -75,11 +76,11 @@ function profileLinks(text: string): { id: string; kind: string; source: string 
 const INTENTS: Intent[] = [
   {
     moduleId: "welcome",
-    match: /bienven|saluda|nuevos miembros|welcome|greet|new members/i,
+    match: /bienven|saluda|nuevos miembros|boas-vindas|novos membros|welcome|greet|new members/i,
     why: ["saluda a cada miembro nuevo", "greets every new member"],
     build: (c) => {
       const channelId =
-        channelFor(c, /bienven|welcome|general/i) ??
+        channelFor(c, /bienven|boas-vindas|welcome|general/i) ??
         (c.current.channelId as string | undefined);
       if (!channelId)
         return ask(
@@ -111,25 +112,25 @@ const INTENTS: Intent[] = [
   },
   {
     moduleId: "leveling",
-    match: /nivel|niveles|\bxp\b|level/i,
+    match: /nivel|niveles|n[ií]ve(l|is)|\bxp\b|level/i,
     why: [
       "XP por mensajes y avisos de subida de nivel",
       "XP for messages and level-up notices",
     ],
     build: (c) => {
-      const announceChannelId = channelFor(c, /nivel|level/i);
+      const announceChannelId = channelFor(c, /n[ií]ve(l|is)|level/i);
       return announceChannelId ? { announceChannelId } : {};
     },
   },
   {
     moduleId: "economy",
-    match: /econom|monedas|dinero|coins|money|currency/i,
+    match: /econom|monedas|dinero|moedas|dinheiro|coins|money|currency/i,
     why: ["monedas, /daily y /work", "coins, /daily and /work"],
     build: () => ({}),
   },
   {
     moduleId: "tickets",
-    match: /ticket|soporte|support/i,
+    match: /ticket|soporte|suporte|support/i,
     why: [
       "un botón que abre un hilo privado por miembro",
       "a button that opens a private thread per member",
@@ -141,13 +142,13 @@ const INTENTS: Intent[] = [
   },
   {
     moduleId: "giveaways",
-    match: /sorteo|giveaway/i,
+    match: /sorteo|sorteio|giveaway/i,
     why: ["sorteos con botón para participar", "giveaways with a join button"],
     build: () => ({}),
   },
   {
     moduleId: "automod",
-    match: /spam|automod|insult|groser|invitaci|enlaces|links|invites|swear/i,
+    match: /spam|automod|insult|groser|invitaci|enlaces|convites|links|invites|swear/i,
     why: ["bloquea invitaciones y spam", "blocks invites and spam"],
     build: (c) => {
       const alertChannelId = channelFor(c, /mod|log|staff/i);
@@ -160,7 +161,7 @@ const INTENTS: Intent[] = [
   },
   {
     moduleId: "logs",
-    match: /registro|auditor|\blogs?\b/i,
+    match: /registr[eo]|auditor|\blogs?\b/i,
     why: [
       "registra entradas, salidas, baneos y ediciones",
       "logs joins, leaves, bans and edits",
@@ -180,7 +181,7 @@ const INTENTS: Intent[] = [
   },
   {
     moduleId: "birthdays",
-    match: /cumple|birthday/i,
+    match: /cumple|anivers[aá]rio|birthday/i,
     why: ["felicita los cumpleaños", "wishes happy birthday"],
     build: (c) => {
       const channelId = channelFor(c, /cumple|birthday|general/i);
@@ -197,7 +198,7 @@ const INTENTS: Intent[] = [
   },
   {
     moduleId: "suggestions",
-    match: /sugerenc|suggestion/i,
+    match: /sugerenc|sugest[aãõ]|suggestion/i,
     why: [
       "un canal de sugerencias con votos",
       "a suggestions channel with votes",
@@ -255,7 +256,7 @@ const INTENTS: Intent[] = [
   },
   {
     moduleId: "polls",
-    match: /encuesta|poll/i,
+    match: /encuesta|enquete|poll/i,
     why: ["encuestas con /poll", "polls with /poll"],
     build: () => ({}),
   },
@@ -349,9 +350,16 @@ export function demoAssistant(
     .join("\n")
     .trim();
   const lower = text.toLowerCase();
+  // The request's language, by its small words. The demo's own sentences exist in Spanish and
+  // English only: a Portuguese request is answered in English, with the modules' Portuguese names.
+  const pt =
+    /\b(os|um|uma|em|quem|quando|membros|novos|boas|convites|mensagens|sorteios?|crie|não|botão)\b|(?<![.\w])com\b(?!\/)/i.test(text) &&
+    !/\b(el|los|las|con|cuando)\b/i.test(text);
   const en =
-    /\b(the|and|members|channel|with|when|please)\b/i.test(text) &&
-    !/\b(el|la|los|las|con|cuando|canal)\b/i.test(text);
+    pt ||
+    (/\b(the|and|members|channel|with|when|please)\b/i.test(text) &&
+      !/\b(el|la|los|las|con|cuando|canal)\b/i.test(text));
+  const lang: Locale = pt ? "pt" : en ? "en" : "es";
   const named = (list: DiscordRef[], mark: string) =>
     list.filter((x) => lower.includes(`${mark}${x.name.toLowerCase()}`));
   const ctxBase = {
@@ -383,7 +391,7 @@ export function demoAssistant(
     const config = { ...before.config, ...(built as Record<string, unknown>) };
     if (before.enabled && same(config, before.config)) {
       already.push({
-        name: moduleText(module, en ? "en" : "es").name,
+        name: moduleText(module, lang).name,
         next: intent.next?.[en ? 1 : 0],
       });
       continue;

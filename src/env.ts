@@ -4,26 +4,7 @@
  */
 import { defineEnvVars } from "@sveltejs/kit/env";
 
-/** An http(s) origin, or nothing. A path or a query would be dropped, so they are refused. */
-function origin(name: string) {
-  return (value: string | undefined): string | undefined => {
-    if (!value) return undefined;
-    const url = new URL(value);
-    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(`${name} must be an http(s) URL`);
-    if (url.pathname !== "/" || url.search) throw new Error(`${name} is an origin only, e.g. http://kitsuden_api:3000`);
-    return url.origin;
-  };
-}
-
-/** A full http(s) URL (a page, so a path is fine), or nothing. */
-function page(name: string) {
-  return (value: string | undefined): string | undefined => {
-    if (!value) return undefined;
-    const url = new URL(value);
-    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(`${name} must be an http(s) URL`);
-    return url.href;
-  };
-}
+import { email, flag, line, origin, page } from "./lib/env-checks.ts";
 
 export const variables = defineEnvVars({
   KITSUDEN_API_URL: {
@@ -32,10 +13,22 @@ export const variables = defineEnvVars({
   },
   KTG_TERMS_URL: {
     schema: page("KTG_TERMS_URL"),
-    description: "The deployment's terms of service page, linked at the foot of the sign-in. Empty: no link.",
+    description: "The deployment's terms of service page, linked at the foot of the sign-in. Empty: KTG Bot's own /legal/terms.",
   },
   KTG_PRIVACY_URL: {
     schema: page("KTG_PRIVACY_URL"),
-    description: "The deployment's privacy policy page, linked at the foot of the sign-in. Empty: no link.",
+    description: "The deployment's privacy policy page, linked at the foot of the sign-in. Empty: KTG Bot's own /legal/privacy.",
+  },
+  KTG_SITE: {
+    schema: flag,
+    description: "`on` serves the public home at / and the plans at /pricing (a hosted service). Off: / goes straight to the sign-in.",
+  },
+  KTG_OPERATOR_NAME: {
+    schema: line(120),
+    description: "Who runs this deployment (a person or a company), named in the terms and the privacy policy.",
+  },
+  KTG_CONTACT_EMAIL: {
+    schema: email("KTG_CONTACT_EMAIL"),
+    description: "Where people write about their data or the service; shown in the terms and the privacy policy.",
   },
 });

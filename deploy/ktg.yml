@@ -56,6 +56,9 @@ services:
       - XFF_DEPTH=${XFF_DEPTH:-1}
       - KTG_TERMS_URL=${KTG_TERMS_URL:-}
       - KTG_PRIVACY_URL=${KTG_PRIVACY_URL:-}
+      - KTG_OPERATOR_NAME=${KTG_OPERATOR_NAME:-}
+      - KTG_CONTACT_EMAIL=${KTG_CONTACT_EMAIL:-}
+      - KTG_SITE=${KTG_SITE:-}
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${KTG_PORT:-4420}:3000"
     networks:

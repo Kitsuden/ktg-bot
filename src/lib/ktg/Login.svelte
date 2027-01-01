@@ -45,6 +45,8 @@
   import { Alert, Button, Checkbox, Field, GlassPanel, Input, InputOTP, PasswordInput } from "tallao";
   import { tilt } from "tallao/motion";
 
+  import { LANGUAGE_WORD, LOCALE_NAMES, LOCALES, type Locale } from "#lib/i18n.ts";
+
   import { useKtg } from "./app.svelte.ts";
   import { fx } from "./fx.svelte.ts";
   import Logo from "./Logo.svelte";
@@ -52,6 +54,13 @@
   let { onSignedIn }: { onSignedIn: () => void } = $props();
 
   const app = useKtg();
+
+  /** This same address in another language: the server keeps the choice and renders the page in it. */
+  const languageHref = (code: Locale) => {
+    const query = new URLSearchParams(page.url.search);
+    query.set("lang", code);
+    return `${page.url.pathname}?${query}`;
+  };
   const t = app.t.login;
   const auth = app.auth;
   const demo = auth.mode === "demo";
@@ -236,7 +245,8 @@
 
   <GlassPanel as="section" liquid follow strength={22} tint="rgb(10 11 18 / 0.72)" class="pane">
     <span class="rim" aria-hidden="true"></span>
-    <a class="brand" href={app.href("")}>
+    <!-- The home, where the deployment serves one; otherwise it comes straight back here. -->
+    <a class="brand" href={`${app.base}/`}>
       <Logo size={38} />
       <span class="word">KTG<span>Bot</span></span>
     </a>
@@ -355,6 +365,11 @@
           {#if legal.privacy}<a href={legal.privacy} rel="noopener">{t.privacy}</a>{/if}
         </nav>
       {/if}
+      <nav class="legal" aria-label={LANGUAGE_WORD[app.locale]}>
+        {#each LOCALES as code (code)}
+          <a href={languageHref(code)} hreflang={code} lang={code} aria-current={code === app.locale ? "true" : undefined} data-sveltekit-reload>{LOCALE_NAMES[code]}</a>
+        {/each}
+      </nav>
     </footer>
   </GlassPanel>
 </svelte:element>
@@ -627,7 +642,8 @@
     color: rgb(var(--ta-text-dim));
     text-underline-offset: 3px;
   }
-  .legal a:hover {
+  .legal a:hover,
+  .legal a[aria-current] {
     color: #fff;
   }
   .legal a:focus-visible {

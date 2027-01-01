@@ -10,6 +10,7 @@ import type { Blueprint, BlueprintSummary, Definition, Generated, Guild, Problem
 
 import { COPY, type Copy } from "./copy";
 import { STEP_WORDS_ES } from "./step-words.es.ts";
+import { STEP_WORDS_PT } from "./step-words.pt.ts";
 
 const snapshot = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -80,13 +81,14 @@ export class Studio {
   constructor(api: DcApi, t: Copy) {
     this.api = api;
     this.t = t;
-    this.words = t === COPY.es ? SUMMARY_WORDS.es : SUMMARY_WORDS.en;
+    this.words = t === COPY.es ? SUMMARY_WORDS.es : t === COPY.pt ? SUMMARY_WORDS.pt : SUMMARY_WORDS.en;
   }
 
-  /** kon-dc names its steps in English: in Spanish the catalog takes STEP_WORDS_ES's. */
+  /** kon-dc names its steps in English: in Spanish and Portuguese the catalog takes that language's step words. */
   #localize(catalog: StepEntry[]): StepEntry[] {
-    if (this.t !== COPY.es) return catalog;
-    return catalog.map((s) => (STEP_WORDS_ES[s.do] ? { ...s, ...STEP_WORDS_ES[s.do] } : s));
+    const words = this.t === COPY.es ? STEP_WORDS_ES : this.t === COPY.pt ? STEP_WORDS_PT : null;
+    if (!words) return catalog;
+    return catalog.map((s) => (words[s.do] ? { ...s, ...words[s.do] } : s));
   }
 
   async start(botId?: string | null) {

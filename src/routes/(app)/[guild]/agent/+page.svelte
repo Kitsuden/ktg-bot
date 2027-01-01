@@ -43,6 +43,7 @@
   import { useKtg } from "#lib/ktg/app.svelte.ts";
   import { moduleText } from "#lib/ktg/modules.ts";
   import { SETTING_TITLES_ES } from "#lib/ktg/setting-titles.es.ts";
+  import { SETTING_TITLES_PT } from "#lib/ktg/setting-titles.pt.ts";
 
   const app = useKtg();
   const t = app.t.agent;
@@ -178,7 +179,7 @@
       const after = c.config[key];
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
       const title = props[key]?.title ?? key;
-      out.push({ field: key, label: ((app.locale === "es" ? SETTING_TITLES_ES[title] : undefined) ?? title).replace(/ id$/i, ""), before, after });
+      out.push({ field: key, label: ((app.locale === "es" ? SETTING_TITLES_ES[title] : app.locale === "pt" ? SETTING_TITLES_PT[title] : undefined) ?? title).replace(/ id$/i, ""), before, after });
     }
     return out;
   }
@@ -188,10 +189,10 @@
     const off = (id: string) => !app.module(id)?.enabled;
     const find = (re: RegExp) => textChannels.find((c) => re.test(c.name))?.name ?? textChannels[0]?.name ?? "general";
     const list: string[] = [];
-    if (off("welcome")) list.push(t.ideasFor.welcome(find(/bienven|welcome/i)));
+    if (off("welcome")) list.push(t.ideasFor.welcome(find(/bienven|boas-vindas|welcome/i)));
     if (off("automod")) list.push(t.ideasFor.automod(find(/mod|log/i)));
     if (off("tickets")) list.push(t.ideasFor.tickets);
-    if (off("leveling")) list.push(t.ideasFor.leveling(find(/nivel|level/i)));
+    if (off("leveling")) list.push(t.ideasFor.leveling(find(/n[ií]ve(l|is)|level/i)));
     if (off("logs")) list.push(t.ideasFor.logs(find(/log|registro/i)));
     if (off("giveaways")) list.push(t.ideasFor.giveaways);
     return [...list.slice(0, 3), t.ideasFor.command];

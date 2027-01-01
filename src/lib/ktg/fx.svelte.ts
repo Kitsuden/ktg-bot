@@ -111,4 +111,4 @@ class Fx {
 export const fx = new Fx();
 
 /** Whether a route is a server page (under the shell): where pages fly between each other. */
-export const inGuild = (routeId: string | null | undefined) => !!routeId?.startsWith("/[guild]");
+export const inGuild = (routeId: string | null | undefined) => !!routeId?.startsWith("/(app)/[guild]");

@@ -99,7 +99,9 @@ export class Ktg {
 
   /** A link inside the app, under the open server. */
   href(path = "", guildId = this.guildId) {
-    return `${this.base}/${guildId ?? ""}${path ? `/${path}` : ""}`;
+    // With no server open, the way in: the list of servers (`/` is the public home).
+    if (!guildId) return `${this.base}/servers`;
+    return `${this.base}/${guildId}${path ? `/${path}` : ""}`;
   }
 
   async start() {

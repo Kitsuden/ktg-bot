@@ -5,7 +5,7 @@ declare global {
 
   namespace App {
     interface Locals {
-      locale: "en" | "es";
+      locale: import("#lib/i18n.ts").Locale;
     }
     /** In-memory history state: set by our own code, never by a link. */
     interface PageState {

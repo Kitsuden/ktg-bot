@@ -10,6 +10,8 @@
  * the judge; problems come back with the same paths and are pinned on the entry and the step.
  */
 
+import type { Locale } from "#lib/i18n.ts";
+
 import type { Command, Component, Definition, Modal, Panel, Problem, Step, StepEntry, Trigger, TriggerOn } from "./types";
 
 export type EntryKind = "command" | "subcommand" | "component" | "modal" | "trigger";
@@ -74,7 +76,7 @@ export const TRIGGER_TITLE: Record<TriggerOn, string> = {
   role_add: "Someone gets a role",
   role_remove: "Someone loses a role",
   schedule: "On a schedule",
-  kon_event: "Another kon emits an event",
+  kon_event: "Another Kitsuden service emits an event",
 };
 
 export function scheduleText(t: Trigger): string {
@@ -205,7 +207,7 @@ export interface SummaryWords {
   end: string;
 }
 
-export const SUMMARY_WORDS: Record<"en" | "es", SummaryWords> = {
+export const SUMMARY_WORDS: Record<Locale, SummaryWords> = {
   en: {
     embed: (title) => `An embed: ${title}`,
     untitled: "untitled",
@@ -257,6 +259,32 @@ export const SUMMARY_WORDS: Record<"en" | "es", SummaryWords> = {
     noReason: "sin motivo",
     top: (n, c) => `Los ${n} primeros en ${c}`,
     end: "Terminar aquí",
+  },
+  pt: {
+    embed: (title) => `Um embed: ${title}`,
+    untitled: "sem título",
+    emptyMessage: "Uma mensagem vazia",
+    cooldown: (time, per) => `Uma vez a cada ${time} por ${per}`,
+    per: { user: "membro", member: "membro", channel: "canal", guild: "servidor", server: "servidor" },
+    units: { day: ["dia", "dias"], hour: ["hora", "horas"], minute: ["minuto", "minutos"], second: ["segundo", "segundos"] },
+    coins: "moedas",
+    give: (n, c) => `Dar ${n} ${c}`,
+    charge: (n, c) => `Cobrar ${n} ${c}`,
+    read: (c, v) => `Ler o saldo de ${c} em ${v}`,
+    role: (id) => `Cargo ${id}`,
+    card: (kind) => `Desenhar um cartão ${kind}`,
+    pickWeighted: (n) => `Escolher uma de ${n} por peso`,
+    number: (min, max) => `Um número de ${min} a ${max}`,
+    later: (m, n) => `Em ${m} min, mais ${n} ${n === 1 ? "passo" : "passos"}`,
+    modal: (m) => `Mostrar o formulário ${m}`,
+    panel: (p) => `Publicar o painel ${p}`,
+    emit: (e) => `Emitir ${e}`,
+    anEvent: "um evento",
+    ai: "Responder com o agente do servidor",
+    timeout: (m, r) => `${m} min, ${r}`,
+    noReason: "sem motivo",
+    top: (n, c) => `Os ${n} primeiros em ${c}`,
+    end: "Terminar aqui",
   },
 };
 

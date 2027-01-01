@@ -26,6 +26,8 @@
 import { KITSUDEN_API_URL } from "$app/env/private";
 import type { Handle } from "@sveltejs/kit/hooks";
 
+import { LOCALE_COOKIE, localeOf, pickLocale } from "#lib/i18n.ts";
+
 type RequestEvent = Parameters<Handle>[0]["event"];
 type Resolve = Parameters<Handle>[0]["resolve"];
 
@@ -186,8 +188,23 @@ async function route(event: RequestEvent, resolve: Resolve): Promise<Response> {
     return forward(event, mount, rest);
   }
 
-  const asked = event.url.searchParams.get("lang") ?? event.request.headers.get("accept-language") ?? "";
-  event.locals.locale = asked.toLowerCase().startsWith("es") ? "es" : "en";
+  // The language: `?lang=` (a choice, kept in a cookie from then on), the cookie, the browser's own.
+  const asked = event.url.searchParams.get("lang");
+  event.locals.locale = pickLocale({
+    query: asked,
+    cookie: event.cookies.get(LOCALE_COOKIE),
+    acceptLanguage: event.request.headers.get("accept-language"),
+  });
+  if (localeOf(asked) && event.cookies.get(LOCALE_COOKIE) !== event.locals.locale) {
+    // Readable by the page (it holds no secret), a year, this site only.
+    event.cookies.set(LOCALE_COOKIE, event.locals.locale, {
+      path: __KTG_BASE__ || "/",
+      maxAge: 31_536_000,
+      sameSite: "lax",
+      httpOnly: false,
+      secure: event.url.protocol === "https:",
+    });
+  }
   return resolve(event, {
     transformPageChunk: ({ html }) => html.replace("%lang%", event.locals.locale),
   });

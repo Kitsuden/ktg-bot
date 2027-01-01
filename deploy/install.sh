@@ -157,7 +157,8 @@ fi
 
 # ── Start ──
 step "Starting (the first time downloads the images: a few minutes)"
-docker compose pull --quiet
+# The release files and .env are in place by now: a failed download is only a matter of running again.
+docker compose pull --quiet || die "could not download the images (see Docker's message above). Run this again in the same folder once that is sorted out: .env and the data are untouched."
 docker compose up -d
 
 origin=$(get_env .env KTG_ORIGIN)
