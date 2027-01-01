@@ -33,11 +33,24 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # On a release (release.yml calls this workflow from a `v*` tag): the tag is the version
+      # package.json says, so a release is never published under another number.
+      - name: The tag matches package.json
+        if: github.ref_type == 'tag'
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "::error::the tag is $GITHUB_REF_NAME and package.json says $want"; exit 1; }
+
       - name: Install
         run: pnpm install --frozen-lockfile
 
       - name: Type check
         run: pnpm check
+
+      # The panel's own tests: languages, the three copies saying the same things, the public
+      # pages' content, modules and the command editor's engine.
+      - name: Tests
+        run: pnpm test
 
       - name: Build
         run: pnpm build
@@ -56,11 +69,38 @@ jobs:
         run: |
           node build > server.log 2>&1 &
           for i in $(seq 1 30); do curl -fs -o /dev/null http://localhost:4410/login && break; sleep 1; done
-          for path in / /login; do
+          for path in / /login /servers /docs /docs/modules /legal/terms /legal/privacy /robots.txt /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -L "http://localhost:4410$path")
             echo "$path -> $code"
             [ "$code" = 200 ] || { cat server.log; exit 1; }
           done
+          # The public pages are rendered on the server, in the language asked for.
+          curl -fs "http://localhost:4410/legal/privacy?lang=pt" | grep -q "Política de privacidade"
+          curl -fs -H "Accept-Language: es" http://localhost:4410/docs/start | grep -q "Empezar"
+          curl -fs http://localhost:4410/docs/self-host | grep -q "releases/latest/download/install.sh"
+          # Without KTG_SITE there is no public home: / is the way in, and the plans are not served.
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4410/)" = 307 ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4410/pricing)" = 404 ]
+
+      - name: Smoke test (demo mode, public site on)
+        env:
+          PORT: "4411"
+          ORIGIN: http://localhost:4411
+          KTG_SITE: "on"
+          KTG_OPERATOR_NAME: Example Labs
+          KTG_CONTACT_EMAIL: hello@example.test
+        run: |
+          node build > site.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://localhost:4411/docs/start && break; sleep 1; done
+          for path in / /pricing; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:4411$path")
+            echo "$path -> $code"
+            [ "$code" = 200 ] || { cat site.log; exit 1; }
+          done
+          curl -fs "http://localhost:4411/?lang=en" | grep -q "Your Discord bot, no code."
+          curl -fs "http://localhost:4411/pricing?lang=es" | grep -q "Planes"
+          curl -fs http://localhost:4411/legal/terms | grep -q "Example Labs"
+          curl -fs http://localhost:4411/sitemap.xml | grep -q "/pricing"
 
   image:
     name: Docker image
@@ -136,5 +176,103 @@ jobs:
 
       - name: install.sh is plain POSIX sh
         run: |
-          sh -n ktg-bot/deploy/install.sh
-          shellcheck --shell=sh ktg-bot/deploy/install.sh
+          for f in install.sh install-test.sh add-kons.sh; do sh -n "ktg-bot/deploy/$f"; done
+          shellcheck --shell=sh ktg-bot/deploy/install.sh ktg-bot/deploy/install-test.sh ktg-bot/deploy/add-kons.sh
+
+  # The one-line install from start to finish, before anything is published: the three images a
+  # release pushes are built here (not pushed), on each architecture a release supports; the release
+  # folder is made for them; then install.sh runs as a person runs it, the first administrator is
+  # created with the link it prints, and a second run updates (deploy/install-test.sh).
+  # release.yml runs this workflow first, so a release whose install does not work is not published.
+  install:
+    name: One-line install, end to end (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: ktg-bot
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Pinned Kitsuden and kons
+        id: pins
+        run: node ktg-bot/deploy/pins.mjs
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kitsuden/kitsuden
+          ref: ${{ steps.pins.outputs.kitsuden_commit }}
+          persist-credentials: false
+          path: kitsuden
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kitsuden/kitsuden-kons
+          ref: ${{ steps.pins.outputs.kons }}
+          persist-credentials: false
+          path: kitsuden-kons
+
+      # The same step a release runs before it builds Kitsuden's images.
+      - name: Add the kons to Kitsuden's workspace
+        env:
+          KONS: ${{ steps.pins.outputs.list }}
+        run: sh ktg-bot/deploy/add-kons.sh kitsuden kitsuden-kons "$KONS"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Under the names a release gives them, at a version no release has: the release folder's
+      # compose finds them in Docker (pull_policy: missing), so nothing of KTG Bot's is pulled.
+      - name: Build KTG Bot's panel
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ktg-bot
+          load: true
+          push: false
+          tags: ghcr.io/kitsuden/ktg-bot:0.0.0-ci
+
+      - name: Build Kitsuden's API with the kons
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: kitsuden
+          file: kitsuden/docker/Dockerfile.prod
+          target: api
+          build-contexts: kons=kitsuden-kons
+          build-args: KITSUDEN_KONS=${{ steps.pins.outputs.list }}
+          load: true
+          push: false
+          tags: ghcr.io/kitsuden/ktg-bot/api:0.0.0-ci
+
+      - name: Build Kitsuden's panel
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: kitsuden
+          file: kitsuden/docker/Dockerfile.prod
+          target: admin
+          build-contexts: kons=kitsuden-kons
+          build-args: KITSUDEN_KONS=${{ steps.pins.outputs.list }}
+          load: true
+          push: false
+          tags: ghcr.io/kitsuden/ktg-bot/admin:0.0.0-ci
+
+      - name: Release folder
+        run: |
+          node ktg-bot/deploy/release.mjs kitsuden dist/ktg-bot --version 0.0.0-ci
+          tar -C dist -czf dist/ktg-bot.tar.gz ktg-bot
+          (cd dist && sha256sum ktg-bot.tar.gz > ktg-bot.tar.gz.sha256)
+
+      - name: Install, create the first administrator, update
+        env:
+          KTG_TEST_RELEASE: ${{ github.workspace }}/dist
+        run: sh ktg-bot/deploy/install-test.sh ktg-bot/deploy/install.sh

@@ -44,6 +44,7 @@
   } from "tallao";
 
   import { messageOf } from "#lib/dc/api.ts";
+  import { LANGUAGE_WORD, LOCALE_NAMES, LOCALES, type Locale } from "#lib/i18n.ts";
 
   import { useKtg } from "./app.svelte.ts";
   import Backdrop from "./Backdrop.svelte";
@@ -102,6 +103,17 @@
   // ── How much moves and glows (fx.svelte.ts): full, reduced or off, in the account menu ──
   const FX_LEVELS: FxLevel[] = ["full", "reduced", "off"];
   const THEME_SPEEDS: ThemeSpeed[] = ["quick", "normal", "slow"];
+
+  /**
+   * The language is chosen on the server, once, when the page is rendered: the address asks for
+   * it, the server keeps it in a cookie, and the page loads again in it.
+   */
+  function setLanguage(code: Locale) {
+    if (code === app.locale) return;
+    const url = new URL(location.href);
+    url.searchParams.set("lang", code);
+    location.assign(url);
+  }
 
   function toggleSound() {
     fx.setSound(!fx.sound);
@@ -275,6 +287,11 @@
         </div>
         <MenuSeparator />
         <MenuItem onSelect={() => goto(app.href("account"))}><Icon name="user" size={16} />{t.account.open}</MenuItem>
+        <MenuSeparator />
+        <MenuLabel>{LANGUAGE_WORD[app.locale]}</MenuLabel>
+        {#each LOCALES as code (code)}
+          <MenuItem checked={app.locale === code} checkType="radio" onSelect={() => setLanguage(code)}><span lang={code}>{LOCALE_NAMES[code]}</span></MenuItem>
+        {/each}
         <MenuSeparator />
         <MenuLabel>{t.fx.title}</MenuLabel>
         {#each FX_LEVELS as level (level)}

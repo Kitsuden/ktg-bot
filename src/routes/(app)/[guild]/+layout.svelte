@@ -25,7 +25,7 @@
   });
 
   // The command editor fills the main area.
-  const full = $derived(page.route.id === "/[guild]/commands/[bot]");
+  const full = $derived(page.route.id === "/(app)/[guild]/commands/[bot]");
 
   const depth = (path: string) => path.split("/").filter(Boolean).length;
   onNavigate((navigation) => {
